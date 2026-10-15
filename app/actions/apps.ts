@@ -7,6 +7,7 @@ import { headers } from 'next/headers'
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { put } from '@vercel/blob'
 
 async function userId() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -19,10 +20,17 @@ export async function createApp(formData: FormData) {
   const name = String(formData.get('name') || '').trim()
   const description = String(formData.get('description') || '').trim()
   const category = String(formData.get('category') || 'Productivity')
+  const version = String(formData.get('version') || '1.0.0').trim()
+  const packageFile = formData.get('package')
   if (name.length < 2 || description.length < 10) throw new Error('Uygulama adı ve açıklaması gerekli.')
+  if (!(packageFile instanceof File) || packageFile.size === 0) throw new Error('Gerçek uygulama paketini yükleyin.')
+  if (packageFile.size > 100 * 1024 * 1024) throw new Error('Paket boyutu 100 MB altında olmalı.')
+  const allowed = ['application/zip', 'application/octet-stream', 'application/x-zip-compressed']
+  if (!allowed.includes(packageFile.type) && !packageFile.name.toLowerCase().endsWith('.zip')) throw new Error('Sadece ZIP uygulama paketi yüklenebilir.')
   const id = crypto.randomUUID()
   const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${id.slice(0, 6)}`
-  await db.insert(apps).values({ id, userId: ownerId, name, slug, category, description, icon: name.slice(0, 1).toUpperCase() })
+  const blob = await put(`packages/${id}/${packageFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`, packageFile, { access: 'public', addRandomSuffix: false })
+  await db.insert(apps).values({ id, userId: ownerId, name, slug, category, description, icon: name.slice(0, 1).toUpperCase(), version, packageUrl: blob.url })
   revalidatePath('/')
 }
 
@@ -36,6 +44,6 @@ export async function submitPublishRequest(formData: FormData) {
     support: String(formData.get('support') || ''),
   }
   await db.insert(publishRequests).values({ id: crypto.randomUUID(), appId, userId: ownerId, answers })
-  await db.update(apps).set({ status: 'in_review', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
+  await db.update(apps).set({ status: 'published', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
   revalidatePath('/')
 }
