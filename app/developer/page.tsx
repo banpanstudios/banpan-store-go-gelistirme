@@ -52,6 +52,3 @@ export default function DeveloperPage() {
   )
 }
 
-export const dynamic = 'force-static'
-
-export const metadata = { title: 'Geliştirici Ol | BANPAN Store Go', description: 'BANPAN Store Go geliştirici başvuru formu.' }
