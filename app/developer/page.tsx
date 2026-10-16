@@ -33,7 +33,7 @@ export default function DeveloperPage() {
   return (
     <main className="min-h-screen bg-[#f6f8f3] px-5 py-8 text-[#1d281d] sm:px-8">
       <div className="mx-auto max-w-6xl">
-        <Link href="/sign-in" className="inline-flex items-center gap-2 text-sm font-semibold text-[#547447] transition hover:text-[#1d281d]"><ArrowLeft data-icon="inline-start" /> Giriş ekranına dön</Link>
+        <div className="flex flex-wrap items-center gap-4"><Link href="/sign-in" className="inline-flex items-center gap-2 text-sm font-semibold text-[#547447] transition hover:text-[#1d281d]"><ArrowLeft data-icon="inline-start" /> Giriş ekranına dön</Link><Link href="/developer/login" className="text-sm font-bold text-[#547447] hover:text-[#1d281d]">Geliştirici girişi →</Link></div>
         <section className="mt-8 grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
           <div className="lg:sticky lg:top-8">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#cfe0c8] bg-white/70 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-[#547447]"><Code2 data-icon="inline-start" /> Geliştirici programı</div>

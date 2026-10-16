@@ -30,7 +30,7 @@ export default async function SignIn() {
           <p className="mb-8 mt-2 text-muted-foreground">Hesabınla mağazana devam et.</p>
           <AuthForm mode="sign-in" />
           <p className="mt-6 text-center text-sm text-muted-foreground">Hesabın yok mu? <Link href="/sign-up" className="font-semibold text-[#385d36] underline">Kayıt ol</Link></p>
-          <Link href="/developer" className="mt-8 flex items-center justify-center rounded-xl border border-[#cbdcc5] px-4 py-3 text-sm font-bold text-[#385d36] transition hover:bg-[#eaf3e5]">Geliştirici olmak istiyorum</Link>
+          <div className="mt-8 grid gap-3 sm:grid-cols-2"><Link href="/developer/login" className="flex items-center justify-center rounded-xl bg-[#385d36] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#2c492c]">Geliştirici girişi</Link><Link href="/developer" className="flex items-center justify-center rounded-xl border border-[#cbdcc5] px-4 py-3 text-sm font-bold text-[#385d36] transition hover:bg-[#eaf3e5]">Geliştirici olmak istiyorum</Link></div>
         </div>
       </section>
     </main>
