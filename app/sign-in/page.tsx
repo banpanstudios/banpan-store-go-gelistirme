@@ -8,12 +8,12 @@ export default async function SignIn() {
   if ((await auth.api.getSession({ headers: await headers() }))?.user) redirect('/')
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-white p-4 text-slate-950 sm:p-6">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_12%_18%,rgba(168,85,247,0.14),transparent_28%),radial-gradient(circle_at_88%_78%,rgba(59,130,246,0.14),transparent_30%)]" aria-hidden="true" />
-      <div className="login-grid absolute inset-0 opacity-30" aria-hidden="true" />
+    <main className="relative min-h-screen overflow-hidden bg-white text-slate-950">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_8%_12%,rgba(168,85,247,0.16),transparent_30%),radial-gradient(circle_at_92%_82%,rgba(59,130,246,0.16),transparent_32%)]" aria-hidden="true" />
+      <div className="login-grid absolute inset-0 opacity-25" aria-hidden="true" />
       <div className="absolute -left-32 top-1/4 size-96 rounded-full bg-fuchsia-300/25 blur-3xl" aria-hidden="true" />
       <div className="absolute -right-32 bottom-0 size-[28rem] rounded-full bg-blue-300/25 blur-3xl" aria-hidden="true" />
-      <section className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white/80 shadow-2xl shadow-indigo-950/15 backdrop-blur-xl lg:grid-cols-[1.05fr_.95fr]">
+      <section className="relative z-10 grid min-h-screen w-full lg:grid-cols-[1.08fr_.92fr]">
         <div className="flex min-h-[620px] flex-col justify-between bg-gradient-to-br from-slate-950 via-indigo-950 to-purple-950 p-8 text-white sm:p-12 lg:p-16">
           <Link href="/" className="flex w-fit items-center gap-3 text-sm font-bold tracking-tight text-white/85 transition hover:text-white">
             <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-blue-500 text-base font-black text-white">B</span>
