@@ -1,4 +1,4 @@
-import { boolean, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { boolean, integer, index, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 export const user = pgTable('user', {
   id: text('id').primaryKey(), name: text('name').notNull(), email: text('email').notNull().unique(), emailVerified: boolean('emailVerified').notNull().default(false), image: text('image'), createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(), updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
@@ -12,4 +12,6 @@ export const publishRequests = pgTable('publish_requests', { id: text('id').prim
 export type App = typeof apps.$inferSelect
 export type PublishRequest = typeof publishRequests.$inferSelect
 
-export const authSchema = { user, session, account, verification }
+export const passkey = pgTable('passkey', { id: text('id').primaryKey(), name: text('name'), publicKey: text('publicKey').notNull(), userId: text('userId').notNull(), credentialID: text('credentialID').notNull(), counter: integer('counter').notNull(), deviceType: text('deviceType').notNull(), backedUp: boolean('backedUp').notNull(), transports: text('transports'), createdAt: timestamp('createdAt', { withTimezone: true }).defaultNow(), aaguid: text('aaguid') }, (table) => [uniqueIndex('passkey_credential_id_unique').on(table.credentialID), index('passkey_user_id_idx').on(table.userId)])
+
+export const authSchema = { user, session, account, verification, passkey }
