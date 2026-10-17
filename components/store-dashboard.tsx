@@ -3,6 +3,7 @@
 import { createApp, submitPublishRequest } from '@/app/actions/apps'
 import { authClient } from '@/lib/auth-client'
 import { useMemo, useState } from 'react'
+import { Bell, ChevronDown, LayoutDashboard, LogOut, PackagePlus, Settings, UserRound } from 'lucide-react'
 
 const catalog = [
   { icon: 'N', name: 'Notion', category: 'Üretkenlik', description: 'Takımınızın düşünme, planlama ve üretme alanı.', color: 'bg-neutral-900', rating: '4,8', installs: '1,2 B' },
@@ -25,16 +26,21 @@ export function StoreDashboard({ user, apps, publishedApps }: { user: { name: st
   const [category, setCategory] = useState('Tümü')
   const [notice, setNotice] = useState('')
   const [activeNav, setActiveNav] = useState('Ana sayfa')
+  const [openMenu, setOpenMenu] = useState<'developer' | 'user' | null>(null)
   const filtered = useMemo(() => catalog.filter((app) => (category === 'Tümü' || app.category === category) && `${app.name} ${app.description}`.toLowerCase().includes(query.toLowerCase())), [category, query])
   async function logout() { await authClient.signOut(); window.location.href = '/sign-in' }
   function openCreate() { setView('create') }
 
   return <main className="min-h-screen bg-[#f7f9fc] text-[#172033]">
-    <header className="border-b border-[#e5e9f0] bg-white">
-      <div className="mx-auto flex h-20 max-w-[1440px] items-center gap-8 px-6 lg:px-10">
-        <a href="#top" className="shrink-0 text-xl font-black tracking-[-.04em]">BANPAN <span className="text-[#1769e0]">Store Go</span></a>
-        <nav className="hidden items-center gap-6 text-sm font-medium text-[#596579] lg:flex">{['Ana sayfa', 'Uygulamalar', 'Oyunlar', 'Yayıncı merkezi'].map((item) => <button key={item} onClick={() => item === 'Yayıncı merkezi' ? openCreate() : setActiveNav(item)} className={activeNav === item ? 'border-b-2 border-[#1769e0] py-7 text-[#1769e0]' : 'py-7 hover:text-[#1769e0]'}>{item}</button>)}</nav>
-        <div className="ml-auto flex items-center gap-3"><div className="hidden items-center gap-2 rounded-full bg-[#f1f4f8] px-4 py-2 text-sm text-[#69778c] md:flex"><span>⌕</span><input aria-label="Uygulama ara" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Mağazada ara" className="w-44 bg-transparent outline-none placeholder:text-[#8d98a8]" /></div><span className="hidden text-sm font-semibold sm:inline">{user.name}</span><button onClick={logout} className="rounded-full border border-[#dce2eb] px-4 py-2 text-sm font-semibold hover:bg-[#f4f7fb]">Çıkış</button></div>
+    <header className="sticky top-0 z-10 border-b border-[#e5e9f0] bg-white/95 backdrop-blur">
+      <div className="mx-auto flex h-[72px] max-w-[1440px] items-center gap-5 px-5 lg:px-10">
+        <a href="#top" className="flex shrink-0 items-center gap-2 text-lg font-black tracking-[-.04em]"><span className="flex size-8 items-center justify-center rounded-lg bg-[#1769e0] text-sm text-white">B</span>BANPAN <span className="text-[#1769e0]">Store Go</span></a>
+        <nav className="hidden items-center gap-1 text-sm font-semibold text-[#596579] lg:flex">{['Ana sayfa', 'Uygulamalar', 'Oyunlar'].map((item) => <button key={item} onClick={() => setActiveNav(item)} className={`rounded-lg px-3 py-2.5 transition ${activeNav === item ? 'bg-[#eef5ff] text-[#1769e0]' : 'hover:bg-[#f4f7fb] hover:text-[#1769e0]'}`}>{item}</button>)}</nav>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="hidden items-center gap-2 rounded-lg border border-[#dce2eb] bg-[#f8fafc] px-3 py-2 text-sm text-[#69778c] md:flex"><span aria-hidden="true">⌕</span><input aria-label="Uygulama ara" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Mağazada ara" className="w-40 bg-transparent outline-none placeholder:text-[#8d98a8]" /></div>
+          <div className="relative"><button onClick={() => setOpenMenu(openMenu === 'developer' ? null : 'developer')} aria-expanded={openMenu === 'developer'} className="hidden items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-[#4e5d72] hover:bg-[#f4f7fb] md:flex"><LayoutDashboard className="size-4" /> Geliştirici menüsü <ChevronDown className="size-4" /></button>{openMenu === 'developer' && <div className="absolute right-0 top-12 w-64 rounded-xl border border-[#e1e7ef] bg-white p-2 shadow-xl shadow-slate-900/10"><p className="px-3 py-2 text-xs font-bold uppercase tracking-[.12em] text-[#94a0b0]">Geliştirici merkezi</p><button onClick={openCreate} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold hover:bg-[#f1f6ff]"><PackagePlus className="size-4 text-[#1769e0]" /> Uygulama yayınla</button><a href="#my-apps" onClick={() => setOpenMenu(null)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold hover:bg-[#f1f6ff]"><LayoutDashboard className="size-4 text-[#1769e0]" /> Uygulamalarım</a><button onClick={() => setNotice('Geliştirici ayarları yakında burada.')} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold hover:bg-[#f1f6ff]"><Settings className="size-4 text-[#1769e0]" /> Geliştirici ayarları</button></div>}</div>
+          <div className="relative"><button onClick={() => setOpenMenu(openMenu === 'user' ? null : 'user')} aria-expanded={openMenu === 'user'} className="flex items-center gap-2 rounded-lg p-1.5 pr-2 hover:bg-[#f4f7fb]"><span className="flex size-9 items-center justify-center rounded-full bg-[#dcecff] text-sm font-bold text-[#1769e0]">{user.name.slice(0, 1).toUpperCase()}</span><span className="hidden max-w-28 truncate text-sm font-semibold sm:inline">{user.name}</span><ChevronDown className="size-4 text-[#738197]" /></button>{openMenu === 'user' && <div className="absolute right-0 top-12 w-60 rounded-xl border border-[#e1e7ef] bg-white p-2 shadow-xl shadow-slate-900/10"><div className="border-b border-[#edf0f4] px-3 pb-3 pt-2"><p className="font-bold">{user.name}</p><p className="mt-1 truncate text-xs text-[#8290a3]">{user.email}</p></div><button onClick={() => setNotice('Profil ayarları yakında burada.')} className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold hover:bg-[#f4f7fb]"><UserRound className="size-4 text-[#1769e0]" /> Profilim</button><button onClick={() => setNotice('Bildirimleriniz güncel.')} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold hover:bg-[#f4f7fb]"><Bell className="size-4 text-[#1769e0]" /> Bildirimler</button><button onClick={logout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#b42318] hover:bg-[#fff3f2]"><LogOut className="size-4" /> Çıkış yap</button></div>}</div>
+        </div>
       </div>
     </header>
     <div className="mx-auto grid max-w-[1440px] lg:grid-cols-[220px_1fr]">
