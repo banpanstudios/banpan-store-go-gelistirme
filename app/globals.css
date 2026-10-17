@@ -177,7 +177,7 @@
   position: absolute;
   inset: -20% auto -20% 0;
   width: 22%;
-  background: linear-gradient(90deg, transparent, rgb(224 255 205 / .8), transparent);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .95), rgb(192 132 252 / .8), transparent);
   filter: blur(8px);
   transform: translateX(-130%) skewX(-18deg);
   animation: light-sweep 3.8s ease-in-out infinite;
@@ -188,7 +188,7 @@
   position: relative;
   transform-style: preserve-3d;
   animation: title-float 5s ease-in-out infinite;
-  text-shadow: .05em .05em 0 #9dbc89, .1em .1em 0 #6c895d, .15em .15em 0 #40583b, .2em .2em 1rem rgb(0 0 0 / .35);
+  text-shadow: .05em .05em 0 #c084fc, .1em .1em 0 #6366f1, .15em .15em 0 #2563eb, .2em .2em 1rem rgb(0 0 0 / .4);
 }
 
 .three-d-title {
@@ -196,7 +196,7 @@
   font-weight: 950;
   letter-spacing: -.1em;
   line-height: .85;
-  color: #f1ffe9;
+  color: #ffffff;
 }
 
 .three-d-subtitle {
@@ -204,7 +204,7 @@
   font-size: clamp(1.1rem, 3vw, 2rem);
   font-weight: 800;
   letter-spacing: .34em;
-  color: #b7d89f;
+  color: #d8b4fe;
 }
 
 @media (prefers-reduced-motion: reduce) {

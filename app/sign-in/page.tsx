@@ -8,18 +8,19 @@ export default async function SignIn() {
   if ((await auth.api.getSession({ headers: await headers() }))?.user) redirect('/')
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#101a16] p-6 text-white">
-      <div className="login-grid absolute inset-0 opacity-40" aria-hidden="true" />
-      <div className="absolute -left-32 top-1/4 size-96 rounded-full bg-[#7ca66b]/20 blur-3xl" aria-hidden="true" />
-      <div className="absolute -right-32 bottom-0 size-[28rem] rounded-full bg-[#d5a84b]/10 blur-3xl" aria-hidden="true" />
-      <section className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-[2rem] border border-white/15 bg-white/[0.08] shadow-2xl shadow-black/30 backdrop-blur-xl lg:grid-cols-[1.05fr_.95fr]">
-        <div className="flex min-h-[620px] flex-col justify-between p-8 sm:p-12 lg:p-16">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-white p-4 text-slate-950 sm:p-6">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_12%_18%,rgba(168,85,247,0.14),transparent_28%),radial-gradient(circle_at_88%_78%,rgba(59,130,246,0.14),transparent_30%)]" aria-hidden="true" />
+      <div className="login-grid absolute inset-0 opacity-30" aria-hidden="true" />
+      <div className="absolute -left-32 top-1/4 size-96 rounded-full bg-fuchsia-300/25 blur-3xl" aria-hidden="true" />
+      <div className="absolute -right-32 bottom-0 size-[28rem] rounded-full bg-blue-300/25 blur-3xl" aria-hidden="true" />
+      <section className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-[2rem] border border-slate-200 bg-white/80 shadow-2xl shadow-indigo-950/15 backdrop-blur-xl lg:grid-cols-[1.05fr_.95fr]">
+        <div className="flex min-h-[620px] flex-col justify-between bg-gradient-to-br from-slate-950 via-indigo-950 to-purple-950 p-8 text-white sm:p-12 lg:p-16">
           <Link href="/" className="flex w-fit items-center gap-3 text-sm font-bold tracking-tight text-white/85 transition hover:text-white">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#b7d89f] text-base font-black text-[#1b2a1d]">B</span>
-            <span>BANPAN <span className="text-[#b7d89f]">Store Go</span></span>
+            <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-blue-500 text-base font-black text-white">B</span>
+            <span>BANPAN <span className="text-fuchsia-300">Store Go</span></span>
           </Link>
           <div>
-            <p className="mb-5 text-xs font-bold uppercase tracking-[0.22em] text-[#b7d89f]">BANPAN Corporation</p>
+            <p className="mb-5 text-xs font-bold uppercase tracking-[0.22em] text-fuchsia-300">BANPAN Corporation</p>
             <div className="perspective-title" aria-label="BANPAN Store Go">
               <div className="three-d-title">BANPAN</div>
               <div className="three-d-subtitle">STORE GO</div>
@@ -32,15 +33,15 @@ export default async function SignIn() {
           </div>
           <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-white/45"><span className="size-2 rounded-full bg-[#b7d89f] shadow-[0_0_18px_#b7d89f]" /> Dijital keşfin yeni adresi</div>
         </div>
-        <div className="bg-[#f8faf6] p-8 text-[#172218] sm:p-12 lg:p-14">
+        <div className="bg-white p-8 text-slate-950 sm:p-12 lg:p-14">
           <div className="mb-8 flex items-center justify-between gap-4">
-            <div><p className="text-sm font-bold uppercase tracking-[0.16em] text-[#5b7c4d]">Hoş geldin</p><h1 className="mt-3 text-3xl font-bold tracking-tight">Tekrar hoş geldin.</h1><p className="mt-2 text-muted-foreground">Hesabınla mağazana devam et.</p></div>
+            <div><p className="text-sm font-bold uppercase tracking-[0.16em] text-indigo-600">Hoş geldin</p><h1 className="mt-3 text-3xl font-bold tracking-tight">Tekrar hoş geldin.</h1><p className="mt-2 text-muted-foreground">Hesabınla mağazana devam et.</p></div>
             <span className="hidden size-12 items-center justify-center rounded-2xl bg-[#e5f0df] text-xl font-black text-[#385d36] sm:flex">B</span>
           </div>
           <AuthForm mode="sign-in" />
           <p className="mt-6 text-center text-sm text-muted-foreground">Hesabın yok mu? <Link href="/sign-up" className="font-semibold text-[#385d36] underline underline-offset-4">Kayıt ol</Link></p>
           <div className="my-8 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-[#82907f]"><span className="h-px flex-1 bg-[#dce8d7]" /> Geliştirici erişimi <span className="h-px flex-1 bg-[#dce8d7]" /></div>
-          <div className="grid gap-3 sm:grid-cols-2"><Link href="/developer/login" className="flex items-center justify-center rounded-xl bg-[#385d36] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#2c492c]">Geliştirici girişi</Link><Link href="/developer" className="flex items-center justify-center rounded-xl border border-[#cbdcc5] px-4 py-3 text-sm font-bold text-[#385d36] transition hover:bg-[#eaf3e5]">Geliştirici olmak istiyorum</Link></div>
+          <div className="grid gap-3 sm:grid-cols-2"><Link href="/developer/login" className="flex items-center justify-center rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/20 transition hover:from-fuchsia-700 hover:to-indigo-700">Geliştirici girişi</Link><Link href="/developer" className="flex items-center justify-center rounded-xl border border-[#cbdcc5] px-4 py-3 text-sm font-bold text-[#385d36] transition hover:bg-[#eaf3e5]">Geliştirici olmak istiyorum</Link></div>
         </div>
       </section>
     </main>
