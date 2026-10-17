@@ -14,23 +14,33 @@ export default async function SignIn() {
       <div className="absolute -right-32 bottom-0 size-[28rem] rounded-full bg-[#d5a84b]/10 blur-3xl" aria-hidden="true" />
       <section className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-[2rem] border border-white/15 bg-white/[0.08] shadow-2xl shadow-black/30 backdrop-blur-xl lg:grid-cols-[1.05fr_.95fr]">
         <div className="flex min-h-[620px] flex-col justify-between p-8 sm:p-12 lg:p-16">
-          <Link href="/" className="w-fit text-sm font-bold tracking-tight text-white/80 hover:text-white">BANPAN <span className="text-[#b7d89f]">Store Go</span></Link>
+          <Link href="/" className="flex w-fit items-center gap-3 text-sm font-bold tracking-tight text-white/85 transition hover:text-white">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-[#b7d89f] text-base font-black text-[#1b2a1d]">B</span>
+            <span>BANPAN <span className="text-[#b7d89f]">Store Go</span></span>
+          </Link>
           <div>
+            <p className="mb-5 text-xs font-bold uppercase tracking-[0.22em] text-[#b7d89f]">BANPAN Corporation</p>
             <div className="perspective-title" aria-label="BANPAN Store Go">
               <div className="three-d-title">BANPAN</div>
               <div className="three-d-subtitle">STORE GO</div>
             </div>
-            <p className="mt-8 max-w-md text-lg leading-8 text-white/65">Uygulama dünyana güvenli ve hızlı bir şekilde devam et.</p>
+            <p className="mt-8 max-w-md text-lg leading-8 text-white/65">Uygulamalarını keşfet, hesabını yönet ve dijital dünyana güvenle devam et.</p>
+            <div className="mt-8 grid max-w-md gap-3 text-sm text-white/70 sm:grid-cols-2">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4"><strong className="block text-white">Güvenli erişim</strong><span className="mt-1 block">Hesabın için korumalı giriş.</span></div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4"><strong className="block text-white">Tek merkez</strong><span className="mt-1 block">Tüm mağaza deneyimin burada.</span></div>
+            </div>
           </div>
           <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-white/45"><span className="size-2 rounded-full bg-[#b7d89f] shadow-[0_0_18px_#b7d89f]" /> Dijital keşfin yeni adresi</div>
         </div>
         <div className="bg-[#f8faf6] p-8 text-[#172218] sm:p-12 lg:p-14">
-          <p className="text-sm font-bold uppercase tracking-[0.16em] text-[#5b7c4d]">Hoş geldin</p>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight">Tekrar hoş geldin.</h1>
-          <p className="mb-8 mt-2 text-muted-foreground">Hesabınla mağazana devam et.</p>
+          <div className="mb-8 flex items-center justify-between gap-4">
+            <div><p className="text-sm font-bold uppercase tracking-[0.16em] text-[#5b7c4d]">Hoş geldin</p><h1 className="mt-3 text-3xl font-bold tracking-tight">Tekrar hoş geldin.</h1><p className="mt-2 text-muted-foreground">Hesabınla mağazana devam et.</p></div>
+            <span className="hidden size-12 items-center justify-center rounded-2xl bg-[#e5f0df] text-xl font-black text-[#385d36] sm:flex">B</span>
+          </div>
           <AuthForm mode="sign-in" />
-          <p className="mt-6 text-center text-sm text-muted-foreground">Hesabın yok mu? <Link href="/sign-up" className="font-semibold text-[#385d36] underline">Kayıt ol</Link></p>
-          <div className="mt-8 grid gap-3 sm:grid-cols-2"><Link href="/developer/login" className="flex items-center justify-center rounded-xl bg-[#385d36] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#2c492c]">Geliştirici girişi</Link><Link href="/developer" className="flex items-center justify-center rounded-xl border border-[#cbdcc5] px-4 py-3 text-sm font-bold text-[#385d36] transition hover:bg-[#eaf3e5]">Geliştirici olmak istiyorum</Link></div>
+          <p className="mt-6 text-center text-sm text-muted-foreground">Hesabın yok mu? <Link href="/sign-up" className="font-semibold text-[#385d36] underline underline-offset-4">Kayıt ol</Link></p>
+          <div className="my-8 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-[#82907f]"><span className="h-px flex-1 bg-[#dce8d7]" /> Geliştirici erişimi <span className="h-px flex-1 bg-[#dce8d7]" /></div>
+          <div className="grid gap-3 sm:grid-cols-2"><Link href="/developer/login" className="flex items-center justify-center rounded-xl bg-[#385d36] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#2c492c]">Geliştirici girişi</Link><Link href="/developer" className="flex items-center justify-center rounded-xl border border-[#cbdcc5] px-4 py-3 text-sm font-bold text-[#385d36] transition hover:bg-[#eaf3e5]">Geliştirici olmak istiyorum</Link></div>
         </div>
       </section>
     </main>
