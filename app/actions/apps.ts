@@ -24,9 +24,11 @@ export async function createApp(formData: FormData) {
   const packageFile = formData.get('package')
   if (name.length < 2 || description.length < 10) throw new Error('Uygulama adı ve açıklaması gerekli.')
   if (!(packageFile instanceof File) || packageFile.size === 0) throw new Error('Gerçek uygulama paketini yükleyin.')
-  if (packageFile.size > 100 * 1024 * 1024) throw new Error('Paket boyutu 100 MB altında olmalı.')
-  const allowed = ['application/zip', 'application/octet-stream', 'application/x-zip-compressed']
-  if (!allowed.includes(packageFile.type) && !packageFile.name.toLowerCase().endsWith('.zip')) throw new Error('Sadece ZIP uygulama paketi yüklenebilir.')
+  if (packageFile.size > 250 * 1024 * 1024) throw new Error('Paket boyutu 250 MB altında olmalı.')
+  const fileName = packageFile.name.toLowerCase()
+  const allowedExtensions = ['.apk', '.exe', '.zip']
+  const allowed = ['application/zip', 'application/octet-stream', 'application/x-zip-compressed', 'application/vnd.android.package-archive']
+  if (!allowedExtensions.some((extension) => fileName.endsWith(extension)) && !allowed.includes(packageFile.type)) throw new Error('Sadece APK, EXE veya ZIP uygulama paketi yüklenebilir.')
   const id = crypto.randomUUID()
   const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${id.slice(0, 6)}`
   const blob = await put(`packages/${id}/${packageFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`, packageFile, { access: 'public', addRandomSuffix: false })

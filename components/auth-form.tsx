@@ -10,7 +10,7 @@ export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-u
     event.preventDefault(); setError(''); setPending(true)
     const data = new FormData(event.currentTarget); const email = String(data.get('email')); const password = String(data.get('password')); const name = String(data.get('name') || '')
     const result = mode === 'sign-in' ? await authClient.signIn.email({ email, password }) : await authClient.signUp.email({ email, password, name })
-    setPending(false); if (result.error) setError('Bilgiler doğrulanamadı. Lütfen tekrar deneyin.'); else { router.push(redirectTo); router.refresh() }
+    setPending(false); if (result.error) setError(mode === 'sign-in' ? 'E-posta veya şifre hatalı. Bilgilerini kontrol edip tekrar dene.' : 'Hesap oluşturulamadı. E-posta adresini ve şifreni kontrol et.'); else { router.push(redirectTo); router.refresh() }
   }
   return <form onSubmit={submit} className="flex flex-col gap-5">
     {mode === 'sign-up' && <label className="grid gap-2 text-sm font-medium">Adınız<input name="name" required className="h-11 rounded-xl border bg-background px-3" placeholder="Ada Lovelace" /></label>}

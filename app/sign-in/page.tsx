@@ -16,7 +16,7 @@ export default async function SignIn() {
       <section className="relative z-10 grid min-h-screen w-full lg:grid-cols-[1.08fr_.92fr]">
         <div className="flex min-h-[620px] flex-col justify-between bg-gradient-to-br from-slate-950 via-indigo-950 to-purple-950 p-8 text-white sm:p-12 lg:p-16">
           <Link href="/" className="flex w-fit items-center gap-3 text-sm font-bold tracking-tight text-white/85 transition hover:text-white">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-blue-500 text-base font-black text-white">B</span>
+            <span className="flex size-9 items-center justify-center overflow-hidden rounded-xl bg-[#101827] ring-1 ring-white/20"><img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-Ea4zavAJYnAeQUnHKxVflyQ0G7jQqI.png" alt="BANPAN Store Go logosu" className="size-8 object-contain" /></span>
             <span>BANPAN <span className="text-fuchsia-300">Store Go</span></span>
           </Link>
           <div>
@@ -35,7 +35,7 @@ export default async function SignIn() {
         </div>
         <div className="bg-white p-8 text-slate-950 sm:p-12 lg:p-14">
           <div className="mb-8 flex items-center justify-between gap-4">
-            <div><p className="text-sm font-bold uppercase tracking-[0.16em] text-indigo-600">Hoş geldin</p><h1 className="mt-3 text-3xl font-bold tracking-tight">Tekrar hoş geldin.</h1><p className="mt-2 text-muted-foreground">Hesabınla mağazana devam et.</p></div>
+            <div><p className="text-sm font-bold uppercase tracking-[0.16em] text-indigo-600">Hoş geldin</p><h1 className="mt-3 text-3xl font-bold tracking-tight">Tekrar hoş geldin.</h1><p className="mt-2 text-muted-foreground">BANPAN Store Go mağazana güvenli şekilde devam et.</p></div>
             <span className="hidden size-12 items-center justify-center rounded-2xl bg-[#e5f0df] text-xl font-black text-[#385d36] sm:flex">B</span>
           </div>
           <AuthForm mode="sign-in" />
