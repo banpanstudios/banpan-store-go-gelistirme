@@ -44,6 +44,10 @@ export async function submitPublishRequest(formData: FormData) {
     privacy: String(formData.get('privacy') || ''),
     permissions: String(formData.get('permissions') || ''),
     support: String(formData.get('support') || ''),
+    developerName: String(formData.get('developerName') || ''),
+    developerLogo: String(formData.get('developerLogo') || ''),
+    reason: String(formData.get('reason') || ''),
+    highlights: String(formData.get('highlights') || ''),
   }
   await db.insert(publishRequests).values({ id: crypto.randomUUID(), appId, userId: ownerId, answers })
   await db.update(apps).set({ status: 'published', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
