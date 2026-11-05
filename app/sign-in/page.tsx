@@ -38,10 +38,10 @@ export default async function SignIn() {
             <div><p className="text-sm font-bold uppercase tracking-[0.16em] text-indigo-600">Hoş geldin</p><h1 className="mt-3 text-3xl font-bold tracking-tight">Tekrar hoş geldin.</h1><p className="mt-2 text-muted-foreground">BANPAN Store Go mağazana güvenli şekilde devam et.</p></div>
             <span className="hidden size-12 items-center justify-center rounded-2xl bg-[#e5f0df] text-xl font-black text-[#385d36] sm:flex">B</span>
           </div>
-          <AuthForm mode="sign-in" />
+          <div className="mb-4 rounded-2xl border border-[#dce8d7] bg-[#f7fbf5] p-4"><p className="text-sm font-bold text-[#385d36]">Normal kullanıcı girişi</p><p className="mt-1 text-xs leading-5 text-[#667263]">Uygulamaları keşfetmek ve indirmek için.</p></div><AuthForm mode="sign-in" />
           <p className="mt-6 text-center text-sm text-muted-foreground">Hesabın yok mu? <Link href="/sign-up" className="font-semibold text-[#385d36] underline underline-offset-4">Kayıt ol</Link></p>
-          <div className="my-8 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-[#82907f]"><span className="h-px flex-1 bg-[#dce8d7]" /> Geliştirici erişimi <span className="h-px flex-1 bg-[#dce8d7]" /></div>
-          <div className="grid gap-3 sm:grid-cols-2"><Link href="/developer/login" className="flex items-center justify-center rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/20 transition hover:from-fuchsia-700 hover:to-indigo-700">Geliştirici girişi</Link><Link href="/developer" className="flex items-center justify-center rounded-xl border border-[#cbdcc5] px-4 py-3 text-sm font-bold text-[#385d36] transition hover:bg-[#eaf3e5]">Geliştirici olmak istiyorum</Link></div>
+          <div className="my-8 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-[#82907f]"><span className="h-px flex-1 bg-[#dce8d7]" /> Hesap türünü seç <span className="h-px flex-1 bg-[#dce8d7]" /></div>
+          <div className="grid gap-3 sm:grid-cols-2"><Link href="/developer/login" className="flex flex-col items-center justify-center rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/20 transition hover:from-fuchsia-700 hover:to-indigo-700"><span>Geliştirici girişi</span><span className="mt-1 text-[11px] font-medium text-white/75">Uygulama yayınlamak için</span></Link><Link href="/developer" className="flex items-center justify-center rounded-xl border border-[#cbdcc5] px-4 py-3 text-sm font-bold text-[#385d36] transition hover:bg-[#eaf3e5]">Geliştirici olmak istiyorum</Link></div>
         </div>
       </section>
     </main>
