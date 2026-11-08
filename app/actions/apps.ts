@@ -7,7 +7,7 @@ import { headers } from 'next/headers'
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { put } from '@vercel/blob'
+import { del, put } from '@vercel/blob'
 
 async function userId() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -33,6 +33,16 @@ export async function createApp(formData: FormData) {
   const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${id.slice(0, 6)}`
   const blob = await put(`packages/${id}/${packageFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`, packageFile, { access: 'public', addRandomSuffix: false })
   await db.insert(apps).values({ id, userId: ownerId, name, slug, category, description, icon: name.slice(0, 1).toUpperCase(), version, packageUrl: blob.url })
+  revalidatePath('/')
+}
+
+export async function deleteApp(appId: string) {
+  const ownerId = await userId()
+  const owned = await db.select({ packageUrl: apps.packageUrl }).from(apps).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
+  if (owned.length === 0) throw new Error('Bu uygulamayı silme yetkiniz yok.')
+  await db.delete(publishRequests).where(and(eq(publishRequests.appId, appId), eq(publishRequests.userId, ownerId)))
+  await db.delete(apps).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
+  if (owned[0].packageUrl) await del(owned[0].packageUrl)
   revalidatePath('/')
 }
 
