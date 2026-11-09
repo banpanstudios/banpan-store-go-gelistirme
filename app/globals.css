@@ -207,6 +207,43 @@
   color: #d8b4fe;
 }
 
+@keyframes showcase-slide-in {
+  0%, 28% { opacity: 0; transform: translateY(18px); }
+  35%, 62% { opacity: 1; transform: translateY(0); }
+  70%, 100% { opacity: 0; transform: translateY(-18px); }
+}
+
+@keyframes showcase-orb-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(22px, -28px, 0) scale(1.14); }
+}
+
+.login-showcase::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, rgb(37 99 235 / .24), transparent 42%, rgb(168 85 247 / .2));
+  pointer-events: none;
+}
+
+.showcase-grid {
+  position: absolute;
+  inset: 0;
+  opacity: .24;
+  background-image: linear-gradient(rgb(255 255 255 / .08) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .08) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: linear-gradient(to bottom, black, transparent 80%);
+  transform: perspective(500px) rotateX(62deg) scale(1.7) translateY(35%);
+}
+
+.showcase-orb { position: absolute; border-radius: 999px; filter: blur(12px); pointer-events: none; animation: showcase-orb-drift 8s ease-in-out infinite; }
+.showcase-orb-one { width: 19rem; height: 19rem; top: 9%; right: -16%; background: rgb(96 165 250 / .3); }
+.showcase-orb-two { width: 13rem; height: 13rem; bottom: 9%; left: -14%; background: rgb(232 121 249 / .24); animation-delay: -3s; }
+.showcase-slides { position: relative; min-height: 230px; }
+.showcase-slide { position: absolute; inset: 0 auto auto 0; opacity: 0; animation: showcase-slide-in 12s ease-in-out infinite; }
+.showcase-slide:nth-child(2) { animation-delay: 4s; }
+.showcase-slide:nth-child(3) { animation-delay: 8s; }
+
 @keyframes float-logo {
   0%, 100% { transform: translate3d(0, 12px, 0) rotate(-5deg); }
   50% { transform: translate3d(18px, -24px, 0) rotate(7deg); }
@@ -235,7 +272,7 @@
 .logo-eight, .logo-ten { background: rgb(74 222 128 / .2); }
 
 @media (prefers-reduced-motion: reduce) {
-  .perspective-title::after, .three-d-title, .three-d-subtitle, .logo-stream, .floating-logo { animation: none; }
+  .perspective-title::after, .three-d-title, .three-d-subtitle, .logo-stream, .floating-logo, .showcase-slide, .showcase-orb { animation: none; }
 }
 
 @layer base {
