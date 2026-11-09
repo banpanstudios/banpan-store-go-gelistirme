@@ -3,7 +3,7 @@
 import { createHmac } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { db } from '@/lib/db'
-import { apps, user } from '@/lib/db/schema'
+import { apps, publishRequests, user } from '@/lib/db/schema'
 import { eq } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 
@@ -41,9 +41,16 @@ export async function adminLogout() {
   redirect('/admin/login')
 }
 
+export async function approveApp(appId: string) {
+  await requireAdmin()
+  await db.update(apps).set({ status: 'published', updatedAt: new Date() }).where(eq(apps.id, appId))
+  redirect('/admin?approved=1')
+}
+
 export async function getAdminData() {
   await requireAdmin()
   const users = await db.select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, createdAt: user.createdAt }).from(user)
+  const pendingApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt, category: apps.category, description: apps.description, version: apps.version, answers: publishRequests.answers }).from(apps).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(eq(apps.status, 'pending_review'))
   const publishedApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt }).from(apps).where(eq(apps.status, 'published'))
-  return { users, publishedApps }
+  return { users, pendingApps, publishedApps }
 }

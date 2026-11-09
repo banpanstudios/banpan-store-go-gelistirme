@@ -17,6 +17,8 @@ async function userId() {
 
 export async function createApp(formData: FormData) {
   const ownerId = await userId()
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user?.emailVerified) throw new Error('Uygulama yüklemek için yönetici tarafından doğrulanmış geliştirici hesabı gerekir.')
   const name = String(formData.get('name') || '').trim()
   const description = String(formData.get('description') || '').trim()
   const category = String(formData.get('category') || 'Productivity')
@@ -48,6 +50,8 @@ export async function deleteApp(appId: string) {
 
 export async function submitPublishRequest(formData: FormData) {
   const ownerId = await userId()
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user?.emailVerified) throw new Error('Yayın başvurusu için doğrulanmış geliştirici hesabı gerekir.')
   const appId = String(formData.get('appId'))
   const answers = {
     content: String(formData.get('content') || ''),
@@ -58,8 +62,17 @@ export async function submitPublishRequest(formData: FormData) {
     developerLogo: String(formData.get('developerLogo') || ''),
     reason: String(formData.get('reason') || ''),
     highlights: String(formData.get('highlights') || ''),
+    copyright: String(formData.get('copyright') || ''),
+    legalTerms: String(formData.get('legalTerms') || ''),
+    ageRating: String(formData.get('ageRating') || ''),
+    permissions: String(formData.get('permissions') || ''),
+    policyUrl: String(formData.get('policyUrl') || ''),
+    collectedData: String(formData.get('collectedData') || ''),
+    pricing: String(formData.get('pricing') || 'Ücretsiz'),
+    inAppPurchases: String(formData.get('inAppPurchases') || 'Hayır'),
+    regions: String(formData.get('regions') || 'Tüm ülkeler'),
   }
   await db.insert(publishRequests).values({ id: crypto.randomUUID(), appId, userId: ownerId, answers })
-  await db.update(apps).set({ status: 'published', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
+  await db.update(apps).set({ status: 'pending_review', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
   revalidatePath('/')
 }
