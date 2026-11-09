@@ -65,7 +65,6 @@ export async function submitPublishRequest(formData: FormData) {
     copyright: String(formData.get('copyright') || ''),
     legalTerms: String(formData.get('legalTerms') || ''),
     ageRating: String(formData.get('ageRating') || ''),
-    permissions: String(formData.get('permissions') || ''),
     policyUrl: String(formData.get('policyUrl') || ''),
     collectedData: String(formData.get('collectedData') || ''),
     pricing: String(formData.get('pricing') || 'Ücretsiz'),
