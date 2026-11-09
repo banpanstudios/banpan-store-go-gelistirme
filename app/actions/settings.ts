@@ -12,10 +12,10 @@ async function getUserId() {
   return session.user.id
 }
 
-export async function updateUserSettings(input: { twoFactorEnabled?: boolean; passkeysEnabled?: boolean; notificationsEnabled?: boolean; language?: string; theme?: string }) {
+export async function updateUserSettings(input: { twoFactorEnabled?: boolean; passkeysEnabled?: boolean; notificationsEnabled?: boolean; defenderEnabled?: boolean; language?: string; theme?: string }) {
   const userId = await getUserId()
   const current = await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1)
-  const values = { userId, twoFactorEnabled: input.twoFactorEnabled ?? current[0]?.twoFactorEnabled ?? false, passkeysEnabled: input.passkeysEnabled ?? current[0]?.passkeysEnabled ?? false, notificationsEnabled: input.notificationsEnabled ?? current[0]?.notificationsEnabled ?? true, language: input.language ?? current[0]?.language ?? 'tr', theme: input.theme ?? current[0]?.theme ?? 'system', updatedAt: new Date() }
+  const values = { userId, twoFactorEnabled: input.twoFactorEnabled ?? current[0]?.twoFactorEnabled ?? false, passkeysEnabled: input.passkeysEnabled ?? current[0]?.passkeysEnabled ?? false, notificationsEnabled: input.notificationsEnabled ?? current[0]?.notificationsEnabled ?? true, defenderEnabled: input.defenderEnabled ?? current[0]?.defenderEnabled ?? true, language: input.language ?? current[0]?.language ?? 'tr', theme: input.theme ?? current[0]?.theme ?? 'system', updatedAt: new Date() }
   if (current[0]) await db.update(userSettings).set(values).where(eq(userSettings.userId, userId))
   else await db.insert(userSettings).values(values)
   return values
