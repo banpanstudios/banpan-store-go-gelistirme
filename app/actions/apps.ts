@@ -18,7 +18,7 @@ async function userId() {
 export async function createApp(formData: FormData) {
   const ownerId = await userId()
   const session = await auth.api.getSession({ headers: await headers() })
-  if (!session?.user?.emailVerified) throw new Error('Uygulama yüklemek için yönetici tarafından doğrulanmış geliştirici hesabı gerekir.')
+  if (!session?.user?.emailVerified) throw new Error('Uygulamalar yüklemek için BANPAN Store Go hesabınızın doğrulanması gereklidir..')
   const name = String(formData.get('name') || '').trim()
   const description = String(formData.get('description') || '').trim()
   const category = String(formData.get('category') || 'Productivity')
