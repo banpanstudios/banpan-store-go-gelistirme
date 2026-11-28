@@ -2,7 +2,7 @@
 
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { apps, publishRequests } from '@/lib/db/schema'
+import { adminSettings, apps, publishRequests } from '@/lib/db/schema'
 import { headers } from 'next/headers'
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
@@ -15,10 +15,17 @@ async function userId() {
   return session.user.id
 }
 
+async function assertAppSubmissionAllowed() {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user) throw new Error('Oturum açmanız gerekiyor.')
+  const [settings] = await db.select().from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1)
+  if (settings?.allowAppSubmissions === false) throw new Error('Yeni uygulama başvuruları şu anda yönetici tarafından duraklatıldı.')
+  if (settings?.requireVerifiedDevelopers !== false && !session.user.emailVerified) throw new Error('Uygulamalar yüklemek için BANPAN Store Go hesabınızın doğrulanması gereklidir.')
+}
+
 export async function createApp(formData: FormData) {
   const ownerId = await userId()
-  const session = await auth.api.getSession({ headers: await headers() })
-  if (!session?.user?.emailVerified) throw new Error('Uygulamalar yüklemek için BANPAN Store Go hesabınızın doğrulanması gereklidir..')
+  await assertAppSubmissionAllowed()
   const name = String(formData.get('name') || '').trim()
   const description = String(formData.get('description') || '').trim()
   const category = String(formData.get('category') || 'Productivity')
@@ -55,8 +62,7 @@ export async function deleteApp(appId: string) {
 
 export async function submitPublishRequest(formData: FormData) {
   const ownerId = await userId()
-  const session = await auth.api.getSession({ headers: await headers() })
-  if (!session?.user?.emailVerified) throw new Error('Yayın başvurusu için doğrulanmış geliştirici hesabı gerekir.')
+  await assertAppSubmissionAllowed()
   const appId = String(formData.get('appId'))
   const answers = {
     content: String(formData.get('content') || ''),

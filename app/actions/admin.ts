@@ -3,7 +3,7 @@
 import { createHmac } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { db } from '@/lib/db'
-import { apps, publishRequests, user } from '@/lib/db/schema'
+import { adminSettings, apps, publishRequests, user } from '@/lib/db/schema'
 import { eq } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 
@@ -61,10 +61,25 @@ export async function revokeDeveloper(userId: string) {
   redirect('/admin?unverified=1')
 }
 
+export async function updateAdminSettings(formData: FormData) {
+  await requireAdmin()
+  const values = {
+    requireVerifiedDevelopers: formData.get('requireVerifiedDevelopers') === 'on',
+    allowAppSubmissions: formData.get('allowAppSubmissions') === 'on',
+    updatedAt: new Date(),
+  }
+  await db.insert(adminSettings).values({ id: 'default', ...values }).onConflictDoUpdate({ target: adminSettings.id, set: values })
+  redirect('/admin?settings=1')
+}
+
 export async function getAdminData() {
   await requireAdmin()
-  const users = await db.select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, createdAt: user.createdAt }).from(user)
+  const [users, settingsRows] = await Promise.all([
+    db.select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, createdAt: user.createdAt }).from(user),
+    db.select().from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1),
+  ])
+  const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true }
   const pendingApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt, category: apps.category, description: apps.description, version: apps.version, answers: publishRequests.answers }).from(apps).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(eq(apps.status, 'pending_review'))
   const publishedApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt }).from(apps).where(eq(apps.status, 'published'))
-  return { users, pendingApps, publishedApps }
+  return { users, pendingApps, publishedApps, settings }
 }

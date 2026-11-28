@@ -2,9 +2,10 @@
 
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { user, userSettings } from '@/lib/db/schema'
+import { developerProfiles, user, userSettings } from '@/lib/db/schema'
 import { eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
+import { revalidatePath } from 'next/cache'
 
 async function getUserId() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -19,6 +20,28 @@ export async function updateUserSettings(input: { twoFactorEnabled?: boolean; pa
   if (current[0]) await db.update(userSettings).set(values).where(eq(userSettings.userId, userId))
   else await db.insert(userSettings).values(values)
   return values
+}
+
+export async function updateDeveloperProfile(formData: FormData) {
+  const userId = await getUserId()
+  const displayName = String(formData.get('displayName') ?? '').trim()
+  const bio = String(formData.get('bio') ?? '').trim()
+  const rawWebsite = String(formData.get('website') ?? '').trim()
+  if (displayName.length < 2 || displayName.length > 80) throw new Error('Geliştirici adı 2 ile 80 karakter arasında olmalı.')
+  if (bio.length > 500) throw new Error('Tanıtım metni en fazla 500 karakter olabilir.')
+  let website: string | null = null
+  if (rawWebsite) {
+    try {
+      const parsed = new URL(rawWebsite)
+      if (parsed.protocol !== 'https:') throw new Error()
+      website = parsed.toString()
+    } catch {
+      throw new Error('Web sitesi geçerli bir HTTPS adresi olmalı.')
+    }
+  }
+  await db.insert(developerProfiles).values({ userId, displayName, bio, website, updatedAt: new Date() }).onConflictDoUpdate({ target: developerProfiles.userId, set: { displayName, bio, website, updatedAt: new Date() } })
+  revalidatePath('/developer/panel')
+  revalidatePath('/')
 }
 
 export async function updateAccountProfile(input: { name: string }) {
