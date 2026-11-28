@@ -21,7 +21,7 @@ export default async function PublishPage({ searchParams }: { searchParams: Prom
           <Link href="/" className="rounded-xl border border-[#dce3ed] px-4 py-2.5 text-sm font-semibold text-[#536178] hover:bg-[#f7f9fc]">Mağazaya dön</Link>
         </div>
       </header>
-      <PublishWorkspace apps={ownedApps} initialAppId={appId ?? ''} verified={Boolean(session.user.emailVerified)} />
+      <PublishWorkspace apps={ownedApps} initialAppId={appId ?? ''} verified={Boolean(session.user.emailVerified)} userId={session.user.id} />
     </main>
   )
 }

@@ -2,7 +2,7 @@
 
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { userSettings } from '@/lib/db/schema'
+import { user, userSettings } from '@/lib/db/schema'
 import { eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
 
@@ -19,4 +19,13 @@ export async function updateUserSettings(input: { twoFactorEnabled?: boolean; pa
   if (current[0]) await db.update(userSettings).set(values).where(eq(userSettings.userId, userId))
   else await db.insert(userSettings).values(values)
   return values
+}
+
+export async function updateAccountProfile(input: { name: string }) {
+  const userId = await getUserId()
+  if (!input || typeof input.name !== 'string') throw new Error('Ad geçersiz.')
+  const name = input.name.trim()
+  if (name.length < 2 || name.length > 80) throw new Error('Ad 2 ile 80 karakter arasında olmalı.')
+  await db.update(user).set({ name, updatedAt: new Date() }).where(eq(user.id, userId))
+  return { name }
 }

@@ -7,7 +7,7 @@ import { headers } from 'next/headers'
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { del, put } from '@vercel/blob'
+import { del } from '@vercel/blob'
 
 async function userId() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -23,18 +23,21 @@ export async function createApp(formData: FormData) {
   const description = String(formData.get('description') || '').trim()
   const category = String(formData.get('category') || 'Productivity')
   const version = String(formData.get('version') || '1.0.0').trim()
-  const packageFile = formData.get('package')
-  if (name.length < 2 || description.length < 10) throw new Error('Uygulama adı ve açıklaması gerekli.')
-  if (!(packageFile instanceof File) || packageFile.size === 0) throw new Error('Gerçek uygulama paketini yükleyin.')
-  if (packageFile.size > 250 * 1024 * 1024) throw new Error('Paket boyutu 250 MB altında olmalı.')
-  const fileName = packageFile.name.toLowerCase()
-  const allowedExtensions = ['.apk', '.exe', '.zip']
-  const allowed = ['application/zip', 'application/octet-stream', 'application/x-zip-compressed', 'application/vnd.android.package-archive']
-  if (!allowedExtensions.some((extension) => fileName.endsWith(extension)) && !allowed.includes(packageFile.type)) throw new Error('Sadece APK, EXE veya ZIP uygulama paketi yüklenebilir.')
+  const packageUrl = String(formData.get('packageUrl') || '')
+  if (name.length < 2 || name.length > 80 || description.length < 10 || description.length > 2000) throw new Error('Uygulama adı veya açıklaması geçersiz.')
+  if (!/^\d+\.\d+\.\d+([-.][a-zA-Z0-9.-]+)?$/.test(version)) throw new Error('Sürümü 1.2.3 biçiminde gir.')
+  let parsedPackageUrl: URL
+  try {
+    parsedPackageUrl = new URL(packageUrl)
+  } catch {
+    throw new Error('Önce uygulama paketini yükle.')
+  }
+  if (parsedPackageUrl.protocol !== 'https:' || parsedPackageUrl.search || parsedPackageUrl.hash || !parsedPackageUrl.hostname.endsWith('.public.blob.vercel-storage.com') || !parsedPackageUrl.pathname.startsWith(`/packages/${ownerId}/`) || !/\.(apk|exe|zip)$/i.test(parsedPackageUrl.pathname)) {
+    throw new Error('Yüklenen paket bu geliştirici hesabına ait değil veya desteklenmeyen bir dosya.')
+  }
   const id = crypto.randomUUID()
   const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${id.slice(0, 6)}`
-  const blob = await put(`packages/${id}/${packageFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`, packageFile, { access: 'public', addRandomSuffix: false })
-  await db.insert(apps).values({ id, userId: ownerId, name, slug, category, description, icon: name.slice(0, 1).toUpperCase(), version, packageUrl: blob.url })
+  await db.insert(apps).values({ id, userId: ownerId, name, slug, category, description, icon: name.slice(0, 1).toUpperCase(), version, packageUrl })
   revalidatePath('/')
   revalidatePath('/publish')
   return id

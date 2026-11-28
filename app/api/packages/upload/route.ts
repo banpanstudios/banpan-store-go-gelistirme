@@ -1,0 +1,62 @@
+import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
+import { auth } from '@/lib/auth'
+import { headers } from 'next/headers'
+import { NextResponse } from 'next/server'
+
+const maxPackageSize = 250 * 1024 * 1024
+const allowedContentTypes = [
+  'application/vnd.android.package-archive',
+  'application/octet-stream',
+  'application/x-msdownload',
+  'application/vnd.microsoft.portable-executable',
+  'application/zip',
+  'application/x-zip-compressed',
+]
+
+export async function POST(request: Request) {
+  const session = await auth.api.getSession({ headers: await headers() })
+
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Oturum açman gerekiyor.' }, { status: 401 })
+  }
+
+  if (!session.user.emailVerified) {
+    return NextResponse.json({ error: 'Paket yüklemek için doğrulanmış hesap gerekiyor.' }, { status: 403 })
+  }
+
+  try {
+    const body = (await request.json()) as HandleUploadBody
+    const ownerPrefix = `packages/${session.user.id}/`
+    const response = await handleUpload({
+      body,
+      request,
+      onBeforeGenerateToken: async (pathname) => {
+        if (!pathname.startsWith(ownerPrefix) || pathname.includes('..')) {
+          throw new Error('Paket yolu geçersiz.')
+        }
+
+        const filename = pathname.slice(ownerPrefix.length)
+        if (!/^[a-zA-Z0-9_-]+\.(apk|exe|zip)$/i.test(filename)) {
+          throw new Error('Yalnızca APK, EXE veya ZIP paketleri yüklenebilir.')
+        }
+
+        return {
+          allowedContentTypes,
+          maximumSizeInBytes: maxPackageSize,
+          addRandomSuffix: false,
+          tokenPayload: JSON.stringify({ userId: session.user.id }),
+        }
+      },
+      onUploadCompleted: async ({ blob, tokenPayload }) => {
+        const payload = tokenPayload ? (JSON.parse(tokenPayload) as { userId?: string }) : null
+        if (!payload?.userId || !blob.pathname.startsWith(`packages/${payload.userId}/`)) {
+          throw new Error('Yükleme sahibi doğrulanamadı.')
+        }
+      },
+    })
+
+    return NextResponse.json(response)
+  } catch {
+    return NextResponse.json({ error: 'Paket yükleme isteği doğrulanamadı. Dosya türünü ve boyutunu kontrol et.' }, { status: 400 })
+  }
+}

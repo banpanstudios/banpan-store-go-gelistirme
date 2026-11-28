@@ -44,7 +44,21 @@ export async function adminLogout() {
 export async function approveApp(appId: string) {
   await requireAdmin()
   await db.update(apps).set({ status: 'published', updatedAt: new Date() }).where(eq(apps.id, appId))
+  await db.update(publishRequests).set({ status: 'approved' }).where(eq(publishRequests.appId, appId))
   redirect('/admin?approved=1')
+}
+
+export async function rejectApp(appId: string) {
+  await requireAdmin()
+  await db.update(apps).set({ status: 'rejected', updatedAt: new Date() }).where(eq(apps.id, appId))
+  await db.update(publishRequests).set({ status: 'rejected' }).where(eq(publishRequests.appId, appId))
+  redirect('/admin?rejected=1')
+}
+
+export async function revokeDeveloper(userId: string) {
+  await requireAdmin()
+  await db.update(user).set({ emailVerified: false, updatedAt: new Date() }).where(eq(user.id, userId))
+  redirect('/admin?unverified=1')
 }
 
 export async function getAdminData() {

@@ -4,6 +4,7 @@ import { createApp, submitPublishRequest } from '@/app/actions/apps'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { uploadPackageFile } from '@/components/package-upload'
 import { ArrowLeft, ArrowUpRight, Check, FileUp, PackagePlus, ShieldCheck } from 'lucide-react'
 
 type App = { id: string; name: string; description: string; status: string }
@@ -11,26 +12,39 @@ const categories = ['Üretkenlik', 'Tasarım', 'İletişim', 'İş', 'Eğitim', 
 const fieldClass = 'h-12 w-full rounded-xl border border-[#dce3ed] bg-white px-4 text-sm outline-none transition placeholder:text-[#97a2b3] focus:border-[#1769e0] focus:ring-4 focus:ring-[#1769e0]/10'
 const areaClass = 'min-h-28 w-full rounded-xl border border-[#dce3ed] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-[#97a2b3] focus:border-[#1769e0] focus:ring-4 focus:ring-[#1769e0]/10'
 
-export function PublishWorkspace({ apps, initialAppId, verified }: { apps: App[]; initialAppId: string; verified: boolean }) {
+export function PublishWorkspace({ apps, initialAppId, verified, userId }: { apps: App[]; initialAppId: string; verified: boolean; userId: string }) {
   const router = useRouter()
   const [selectedId, setSelectedId] = useState(initialAppId || apps.find((app) => app.status === 'draft')?.id || '')
   const [step, setStep] = useState<'add' | 'submit'>(initialAppId || apps.length ? 'submit' : 'add')
   const [notice, setNotice] = useState('')
   const [pending, setPending] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [error, setError] = useState('')
   const selected = apps.find((app) => app.id === selectedId)
 
   async function addApplication(formData: FormData) {
-    setPending(true); setError('')
+    setPending(true); setError(''); setUploadProgress(0)
     try {
-      const createdId = await createApp(formData)
+      const file = formData.get('package')
+      if (!(file instanceof File) || file.size === 0) throw new Error('Yüklenecek uygulama paketini seç.')
+      if (file.size > 250 * 1024 * 1024) throw new Error('Paket boyutu 250 MB altında olmalı.')
+      if (!/\.(apk|exe|zip)$/i.test(file.name)) throw new Error('Sadece APK, EXE veya ZIP paketleri yüklenebilir.')
+      const blob = await uploadPackageFile(file, userId, setUploadProgress)
+      setUploadProgress(null)
+      const appData = new FormData()
+      for (const key of ['name', 'version', 'category', 'description']) {
+        const value = formData.get(key)
+        if (value) appData.set(key, value)
+      }
+      appData.set('packageUrl', blob.url)
+      const createdId = await createApp(appData)
       setSelectedId(createdId)
-      setNotice('Uygulaman taslaklara eklendi. Şimdi yayın başvurusunu tamamlayabilirsin.')
+      setNotice('Paket yüklendi ve uygulaman taslaklara eklendi. Şimdi yayın başvurusunu tamamlayabilirsin.')
       router.refresh()
       setStep('submit')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Uygulama eklenemedi. Bilgileri kontrol edip tekrar dene.')
-    } finally { setPending(false) }
+    } finally { setPending(false); setUploadProgress(null) }
   }
 
   async function sendApplication(formData: FormData) {
@@ -58,7 +72,7 @@ export function PublishWorkspace({ apps, initialAppId, verified }: { apps: App[]
           <button type="button" onClick={() => apps.length && setStep('submit')} disabled={!apps.length} className={`rounded-xl px-4 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40 ${step === 'submit' ? 'bg-[#172033] text-white' : 'text-[#758196] hover:bg-[#f5f7fa]'}`}>02 <span className="ml-1">Yayın başvurusu</span></button>
         </div>
         <div className="mt-5 rounded-[1.75rem] border border-[#e3e9f1] bg-white p-5 shadow-[0_18px_60px_-40px_rgba(23,32,51,.35)] sm:p-8">
-          {step === 'add' ? <form action={addApplication} className="grid gap-5">
+          {step === 'add' ? <form onSubmit={(event) => { event.preventDefault(); void addApplication(new FormData(event.currentTarget)) }} className="grid gap-5">
             <div><h2 className="text-xl font-bold">Uygulama detayları</h2><p className="mt-1 text-sm text-[#718096]">Temel bilgileri ve indirilebilir paket dosyanı ekle.</p></div>
             <div className="grid gap-5 sm:grid-cols-2">
               <label className="grid gap-2 text-sm font-semibold">Uygulama adı<input className={fieldClass} name="name" required minLength={2} placeholder="Örn. Odak Ajandası" /></label>
@@ -68,7 +82,7 @@ export function PublishWorkspace({ apps, initialAppId, verified }: { apps: App[]
               <label className="sm:col-span-2"><span className="mb-2 block text-sm font-semibold">Uygulama paketi</span><span className="flex cursor-pointer flex-col items-center rounded-2xl border border-dashed border-[#b8c8dd] bg-[#f7faff] px-5 py-8 text-center transition hover:border-[#1769e0]"><FileUp className="size-7 text-[#1769e0]" /><span className="mt-3 text-sm font-bold">APK, EXE veya ZIP dosyanı seç</span><span className="mt-1 text-xs text-[#7b8798]">Dosya boyutu en fazla 250 MB</span><input name="package" type="file" required accept=".apk,.exe,.zip,application/vnd.android.package-archive,application/octet-stream,application/zip" className="mt-4 max-w-full text-sm" /></span></label>
             </div>
             {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-            <button disabled={pending || !verified} className="h-12 rounded-xl bg-[#1769e0] px-5 font-bold text-white transition hover:bg-[#1258bd] disabled:cursor-not-allowed disabled:opacity-50">{pending ? 'Yükleniyor…' : 'Uygulamayı ekle ve devam et'} <ArrowUpRight className="ml-2 inline size-4" /></button>
+            <button disabled={pending || !verified} className="h-12 rounded-xl bg-[#1769e0] px-5 font-bold text-white transition hover:bg-[#1258bd] disabled:cursor-not-allowed disabled:opacity-50">{pending ? uploadProgress === null ? 'Kaydediliyor…' : `Paket yükleniyor: %${uploadProgress}` : 'Uygulamayı ekle ve devam et'} <ArrowUpRight className="ml-2 inline size-4" /></button>
           </form> : <form action={sendApplication} className="grid gap-5">
             <div><h2 className="text-xl font-bold">Yayın başvurusu</h2><p className="mt-1 text-sm text-[#718096]">Mağaza ekibinin değerlendirmesi için bilgileri tamamla.</p></div>
             <label className="grid gap-2 text-sm font-semibold">Başvurulacak uygulama<select name="appId" required value={selectedId} onChange={(event) => setSelectedId(event.target.value)} className={fieldClass}>{apps.map((app) => <option value={app.id} key={app.id}>{app.name} · {app.status === 'draft' ? 'Taslak' : app.status}</option>)}</select></label>
