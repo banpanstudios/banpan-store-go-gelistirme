@@ -1,7 +1,5 @@
 'use client'
 
-import { FloatingAppLogos } from '@/components/floating-app-logos'
-
 const slides = [
   { eyebrow: 'Tek merkez. Sınırsız üretim.', title: 'Uygulamalar dünyasına hoş geldin.', copy: 'Favori uygulamalarını keşfet, güvenle indir ve kendi uygulamanı yayınla.' },
   { eyebrow: 'Keşfet. Üret. Paylaş.', title: 'Fikrin bir sonraki favori olabilir.', copy: 'BANPAN Store Go ile üreticileri ve güçlü araçları tek bir akışta buluştur.' },
@@ -10,15 +8,14 @@ const slides = [
 
 export function LoginShowcase() {
   return (
-    <div className="login-showcase relative isolate flex min-h-[360px] flex-col justify-between overflow-hidden bg-[#111a46] p-8 text-white sm:min-h-[460px] sm:p-12 lg:sticky lg:top-0 lg:h-screen lg:min-h-[720px] lg:p-14 xl:p-20">
-      <div className="showcase-grid" aria-hidden="true" />
-      <div className="showcase-orb showcase-orb-one" aria-hidden="true" />
-      <div className="showcase-orb showcase-orb-two" aria-hidden="true" />
-      <FloatingAppLogos />
+    <div
+      className="login-showcase relative isolate flex min-h-[360px] flex-col justify-between overflow-hidden bg-[#071326] bg-cover bg-center p-8 text-white sm:min-h-[460px] sm:p-12 lg:sticky lg:top-0 lg:h-screen lg:min-h-[720px] lg:p-14 xl:p-20"
+      style={{ backgroundImage: "linear-gradient(180deg, rgb(3 10 24 / .48), rgb(3 10 24 / .3)), url('https://hebbkx1anhila5yf.public.blob.vercel-storage.com/3-aeyTdWalbsgRugOjdYGLoi21v287lY.png')" }}
+    >
       <div className="relative z-10">
-        <div className="mb-10 flex items-center gap-2 text-sm font-semibold tracking-wide text-white/80">
-          <span className="flex size-8 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20">B</span>
-          BANPAN Store Go
+        <div className="mb-10 flex flex-col items-start gap-1 text-white">
+          <span className="text-xs font-bold uppercase tracking-[.28em] text-white/75">BANPAN Inc</span>
+          <span className="text-lg font-semibold tracking-wide">BANPAN Store Go</span>
         </div>
         <div className="showcase-slides" aria-label="BANPAN Store Go tanıtımı">
           {slides.map((slide) => (

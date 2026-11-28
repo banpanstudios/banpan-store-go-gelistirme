@@ -14,7 +14,7 @@ export default async function SignIn() {
       <section className="relative flex min-h-screen flex-col justify-center px-6 py-10 sm:px-12 lg:px-14 xl:px-20">
         <Link href="/" className="absolute left-6 top-6 inline-flex items-center gap-3 text-sm font-bold tracking-tight sm:left-12 sm:top-8 lg:left-14 xl:left-20" aria-label="BANPAN Store Go ana sayfa">
           <span className="flex size-10 items-center justify-center rounded-xl bg-[#1769e0] text-lg text-white shadow-lg shadow-blue-200">B</span>
-          <span>BANPAN <span className="font-normal text-[#718096]">Store Go</span></span>
+          <span className="flex flex-col leading-tight"><span className="text-[10px] font-bold uppercase tracking-[.2em] text-[#718096]">BANPAN Inc</span><span>BANPAN Store Go</span></span>
         </Link>
         <div className="mx-auto w-full max-w-md pt-16">
           <div className="mb-7 inline-flex items-center rounded-full border border-[#dce6f5] bg-white px-3 py-1.5 text-xs font-bold text-[#1769e0]">GÜVENLİ HESAP ERİŞİMİ</div>
