@@ -10,7 +10,7 @@ const slides = [
 
 export function LoginShowcase() {
   return (
-    <div className="login-showcase relative isolate flex min-h-[520px] flex-col justify-between overflow-hidden bg-[#111a46] p-8 text-white sm:p-12">
+    <div className="login-showcase relative isolate flex min-h-[360px] flex-col justify-between overflow-hidden bg-[#111a46] p-8 text-white sm:min-h-[460px] sm:p-12 lg:sticky lg:top-0 lg:h-screen lg:min-h-[720px] lg:p-14 xl:p-20">
       <div className="showcase-grid" aria-hidden="true" />
       <div className="showcase-orb showcase-orb-one" aria-hidden="true" />
       <div className="showcase-orb showcase-orb-two" aria-hidden="true" />

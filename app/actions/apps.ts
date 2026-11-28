@@ -36,6 +36,8 @@ export async function createApp(formData: FormData) {
   const blob = await put(`packages/${id}/${packageFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`, packageFile, { access: 'public', addRandomSuffix: false })
   await db.insert(apps).values({ id, userId: ownerId, name, slug, category, description, icon: name.slice(0, 1).toUpperCase(), version, packageUrl: blob.url })
   revalidatePath('/')
+  revalidatePath('/publish')
+  return id
 }
 
 export async function deleteApp(appId: string) {

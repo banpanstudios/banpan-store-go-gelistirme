@@ -9,23 +9,30 @@ export default async function SignIn() {
   if ((await auth.api.getSession({ headers: await headers() }))?.user) redirect('/')
 
   return (
-    <main className="min-h-screen bg-[#f5f7fb] text-[#172033]">
-      <header className="border-b border-[#e5e5e5] bg-white">
-        <div className="mx-auto flex max-w-[1440px] items-center gap-5 px-5 py-4 lg:px-10">
-          <Link href="/" className="flex shrink-0 items-center gap-2.5 text-[17px] font-semibold tracking-[-.03em]" aria-label="BANPAN Store Go ana sayfa">
-            <span className="flex size-8 items-center justify-center overflow-hidden bg-[#111827]"><img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-Ea4zavAJYnAeQUnHKxVflyQ0G7jQqI.png" alt="" className="size-7 object-contain" /></span>
-            <span>BANPAN <span className="font-normal text-[#666]">Store Go</span></span>
-          </Link>
-          <nav className="hidden items-center gap-7 text-sm font-semibold text-[#505050] lg:flex" aria-label="Mağaza bölümleri"><Link href="/" className="border-b-2 border-[#0067b8] pb-1 text-[#0067b8]">Ana sayfa</Link><Link href="/#apps" className="pb-1 hover:text-[#0067b8]">Uygulamalar</Link><Link href="/developer" className="pb-1 hover:text-[#0067b8]">Geliştiriciler</Link><Link href="/" className="pb-1 hover:text-[#0067b8]">Hakkında</Link></nav>
-          <div className="ml-auto hidden max-w-xl flex-1 items-center rounded-full border border-[#8a8a8a] bg-white px-4 py-2.5 md:flex"><span className="mr-3 text-lg text-[#666]" aria-hidden="true">⌕</span><span className="text-sm text-[#666]">Uygulama, oyun ve daha fazlasını ara</span></div>
-          <span className="hidden text-sm font-semibold text-[#333] sm:block">Kullanıcı girişi</span>
-          <span className="flex size-9 items-center justify-center rounded-full border border-[#d5d5d5] bg-[#fafafa] text-sm font-bold">B</span>
-        </div>
-      </header>
-      <section className="mx-auto flex min-h-[calc(100vh-73px)] max-w-[1440px] items-center justify-center px-5 py-12 lg:px-10">
-        <div className="grid w-full max-w-5xl overflow-hidden bg-white shadow-[0_10px_40px_rgba(0,0,0,0.09)] lg:grid-cols-[.9fr_1.1fr]">
-          <LoginShowcase />
-          <div className="p-8 sm:p-12 lg:p-14"><div role="alert" className="mb-6 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-900"><strong>Güncelleme 08/11/2026:</strong> BANPAN Store Go ayarları güncellendi. <Link href="/rules" className="font-bold underline">Kurallar sayfasını</Link> ve <a href="https://banpansoftware.com/ma%C4%9Faza-yard%C4%B1mlar%C4%B1" target="_blank" rel="noreferrer" className="font-bold underline">mağaza yardımlarını</a> kontrol edin.</div><p className="text-sm font-semibold text-[#0067b8]">Oturum aç</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.03em]">Hesabına devam et</h2><p className="mt-3 text-sm leading-6 text-[#666]">Uygulamaları keşfetmek ve indirmek için kullanıcı hesabınla giriş yap.</p><div className="mt-7 rounded-sm border border-[#e1e1e1] bg-[#fafafa] p-5"><AuthForm mode="sign-in" /></div><p className="mt-5 text-center text-sm text-[#666]">Hesabın yok mu? <Link href="/sign-up" className="font-semibold text-[#0067b8] underline underline-offset-4">Kayıt ol</Link></p><div className="my-8 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-[#777]"><span className="h-px flex-1 bg-[#dedede]" /> Geliştirici erişimi <span className="h-px flex-1 bg-[#dedede]" /></div><div className="grid gap-3 sm:grid-cols-2"><Link href="/developer/login" className="flex items-center justify-center rounded-sm bg-[#0067b8] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#005a9e]">Geliştirici girişi</Link><Link href="/admin/login" className="flex items-center justify-center rounded-sm border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Yönetici girişi</Link><Link href="/developer" className="flex items-center justify-center rounded-sm border border-[#0067b8] px-4 py-3 text-sm font-semibold text-[#0067b8] transition hover:bg-[#f0f8ff]">Geliştirici ol</Link></div></div>
+    <main className="min-h-screen bg-[#f7f9fc] text-[#172033] lg:grid lg:min-h-screen lg:grid-cols-[1.08fr_.92fr]">
+      <LoginShowcase />
+      <section className="relative flex min-h-screen flex-col justify-center px-6 py-10 sm:px-12 lg:px-14 xl:px-20">
+        <Link href="/" className="absolute left-6 top-6 inline-flex items-center gap-3 text-sm font-bold tracking-tight sm:left-12 sm:top-8 lg:left-14 xl:left-20" aria-label="BANPAN Store Go ana sayfa">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-[#1769e0] text-lg text-white shadow-lg shadow-blue-200">B</span>
+          <span>BANPAN <span className="font-normal text-[#718096]">Store Go</span></span>
+        </Link>
+        <div className="mx-auto w-full max-w-md pt-16">
+          <div className="mb-7 inline-flex items-center rounded-full border border-[#dce6f5] bg-white px-3 py-1.5 text-xs font-bold text-[#1769e0]">GÜVENLİ HESAP ERİŞİMİ</div>
+          <h1 className="text-4xl font-black tracking-[-.055em] sm:text-5xl">Tekrar hoş geldin.</h1>
+          <p className="mt-3 text-base leading-7 text-[#68768a]">Uygulamalarını keşfetmek ve hesabına devam etmek için giriş yap.</p>
+          <div className="mt-8 rounded-[1.75rem] border border-[#e3e9f1] bg-white p-6 shadow-[0_24px_70px_-45px_rgba(23,32,51,.4)] sm:p-8">
+            <AuthForm mode="sign-in" />
+            <p className="mt-6 text-center text-sm text-[#718096]">Hesabın yok mu? <Link href="/sign-up" className="font-bold text-[#1769e0] underline underline-offset-4">Kayıt ol</Link></p>
+          </div>
+          <div className="mt-8">
+            <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-[#97a2b3]"><span className="h-px flex-1 bg-[#e1e7ef]" /> YÖNETİM ERİŞİMİ <span className="h-px flex-1 bg-[#e1e7ef]" /></div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <Link href="/developer/login" className="rounded-xl border border-[#dce3ed] bg-white px-4 py-3 text-center text-sm font-semibold text-[#536178] transition hover:border-[#1769e0] hover:text-[#1769e0]">Geliştirici girişi</Link>
+              <Link href="/admin/login" className="rounded-xl border border-[#dce3ed] bg-white px-4 py-3 text-center text-sm font-semibold text-[#536178] transition hover:border-[#1769e0] hover:text-[#1769e0]">Yönetici girişi</Link>
+              <Link href="/developer" className="sm:col-span-2 rounded-xl bg-[#eaf2ff] px-4 py-3 text-center text-sm font-bold text-[#1769e0] transition hover:bg-[#dfebff]">Geliştirici programına katıl <span aria-hidden="true">→</span></Link>
+            </div>
+          </div>
+          <p className="mt-8 text-center text-xs text-[#a0aaba]">Giriş yaparak BANPAN Store Go kullanım koşullarını kabul etmiş olursun.</p>
         </div>
       </section>
     </main>
