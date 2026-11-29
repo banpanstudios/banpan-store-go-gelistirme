@@ -22,7 +22,7 @@ function randomChoice<T>(values: T[]) {
 }
 
 function makePrompt() {
-  const mode = randomInt(6)
+  const mode = randomInt(10)
   if (mode === 0) {
     const a = randomInt(3, 18)
     const b = randomInt(2, 14)
@@ -46,9 +46,31 @@ function makePrompt() {
     const numbers = Array.from({ length: 3 }, () => randomInt(2, 90))
     return { prompt: `En büyük sayıyı yaz: ${numbers.join(', ')}`, answer: String(Math.max(...numbers)) }
   }
-  const a = randomInt(2, 9)
-  const b = randomInt(2, 9)
-  return { prompt: `${a} × ${b} kaç eder?`, answer: String(a * b) }
+  if (mode === 5) {
+    const a = randomInt(2, 9)
+    const b = randomInt(2, 9)
+    return { prompt: `${a} × ${b} kaç eder?`, answer: String(a * b) }
+  }
+  if (mode === 6) {
+    const a = randomInt(3, 16)
+    const b = randomInt(2, 12)
+    const c = randomInt(2, 9)
+    return { prompt: `Önce ${a} + ${b} işlemini, ardından sonuçtan ${c} çıkarma işlemini yap. Sonuç nedir?`, answer: String(a + b - c) }
+  }
+  if (mode === 7) {
+    const word = randomChoice(['KODLAMA', 'GUVENLIK', 'MAGAZA', 'YAZILIM'])
+    const reversed = [...word].reverse().join('')
+    return { prompt: `“${word}” kelimesini tersten yaz ve ilk harfini büyük harfle gir.`, answer: reversed }
+  }
+  if (mode === 8) {
+    const sequence = Array.from({ length: 12 }, () => randomChoice(['K', 'L', 'M', 'N']))
+    const target = randomChoice(['K', 'L', 'M', 'N'])
+    const adjacentPairs = sequence.slice(0, -1).filter((letter, index) => letter === target && sequence[index + 1] === target).length
+    return { prompt: `Dizide yan yana kaç “${target}${target}” çifti var? ${sequence.join(' ')}`, answer: String(adjacentPairs) }
+  }
+  const values = Array.from({ length: 3 }, () => randomInt(3, 20))
+  const total = values[0] + values[1] + values[2]
+  return { prompt: `Üç sayıyı topla, sonra toplamı 2 ile çarp: ${values.join(', ')}`, answer: String(total * 2) }
 }
 
 export async function createAdminChallenge() {

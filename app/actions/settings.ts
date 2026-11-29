@@ -24,6 +24,25 @@ export async function updateUserSettings(input: { twoFactorEnabled?: boolean; pa
   return values
 }
 
+export async function updateDeveloperPreferences(formData: FormData) {
+  const userId = await getUserId()
+  const current = await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1)
+  const values = {
+    userId,
+    notificationsEnabled: formData.get('notificationsEnabled') === 'on',
+    defenderEnabled: formData.get('defenderEnabled') === 'on',
+    language: current[0]?.language ?? 'tr',
+    theme: current[0]?.theme ?? 'system',
+    twoFactorEnabled: current[0]?.twoFactorEnabled ?? false,
+    passkeysEnabled: current[0]?.passkeysEnabled ?? false,
+    updatedAt: new Date(),
+  }
+  if (current[0]) await db.update(userSettings).set(values).where(eq(userSettings.userId, userId))
+  else await db.insert(userSettings).values(values)
+  revalidatePath('/developer/settings')
+  revalidatePath('/')
+}
+
 export async function updateDeveloperProfile(formData: FormData) {
   const userId = await getUserId()
   const displayName = String(formData.get('displayName') ?? '').trim()
