@@ -271,8 +271,51 @@
 .logo-seven, .logo-nine { background: rgb(244 114 182 / .22); }
 .logo-eight, .logo-ten { background: rgb(74 222 128 / .2); }
 
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes menu-enter {
+  from { opacity: 0; transform: translateY(-6px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes drawer-enter {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes content-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ticker-scroll {
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main { animation: page-enter .48s cubic-bezier(.2,.75,.3,1); }
+  main section, main article { animation: content-enter .42s cubic-bezier(.2,.75,.3,1); }
+  [role="dialog"] { animation: drawer-enter .28s cubic-bezier(.2,.75,.3,1); }
+  .dropdown-panel { transform-origin: top right; animation: menu-enter .18s cubic-bezier(.2,.75,.3,1); }
+  details[open] > :not(summary) { animation: content-enter .22s ease-out; }
+  .ticker-track { animation: ticker-scroll 34s linear infinite; }
+  .ticker:hover .ticker-track, .ticker:focus-within .ticker-track { animation-play-state: paused; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .perspective-title::after, .three-d-title, .three-d-subtitle, .logo-stream, .floating-logo, .showcase-slide, .showcase-orb { animation: none; }
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+  .perspective-title::after, .three-d-title, .three-d-subtitle, .logo-stream, .floating-logo, .showcase-slide, .showcase-orb {
+    animation: none !important;
+  }
 }
 
 @layer base {
@@ -281,5 +324,17 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  button {
+    transition: transform .16s ease, background-color .16s ease, color .16s ease, box-shadow .16s ease;
+  }
+  button:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  button:active:not(:disabled) {
+    transform: translateY(0) scale(.98);
   }
 }
