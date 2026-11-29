@@ -8,16 +8,19 @@ import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { del } from '@vercel/blob'
+import { isAccountRestricted } from '@/lib/account-access'
 
 async function userId() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) redirect('/sign-in')
+  if (await isAccountRestricted(session.user.id)) throw new Error('Hesap askıya alınmış veya kapatılmış. İşlem yapılamıyor.')
   return session.user.id
 }
 
 async function assertAppSubmissionAllowed() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) throw new Error('Oturum açmanız gerekiyor.')
+  if (await isAccountRestricted(session.user.id)) throw new Error('Hesap askıya alınmış veya kapatılmış. İşlem yapılamıyor.')
   const [settings] = await db.select().from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1)
   if (settings?.allowAppSubmissions === false) throw new Error('Yeni uygulama başvuruları şu anda yönetici tarafından duraklatıldı.')
   if (settings?.requireVerifiedDevelopers !== false && !session.user.emailVerified) throw new Error('Uygulamalar yüklemek için BANPAN Store Go hesabınızın doğrulanması gereklidir.')
@@ -58,6 +61,15 @@ export async function deleteApp(appId: string) {
   await db.delete(apps).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
   if (owned[0].packageUrl) await del(owned[0].packageUrl)
   revalidatePath('/')
+}
+
+export async function unpublishApp(appId: string) {
+  const ownerId = await userId()
+  const result = await db.update(apps).set({ status: 'draft', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId), eq(apps.status, 'published'))).returning({ id: apps.id })
+  if (result.length === 0) throw new Error('Yalnızca yayındaki kendi uygulamanı yayından kaldırabilirsin.')
+  await db.update(publishRequests).set({ status: 'withdrawn' }).where(and(eq(publishRequests.appId, appId), eq(publishRequests.userId, ownerId)))
+  revalidatePath('/')
+  revalidatePath('/publish')
 }
 
 export async function submitPublishRequest(formData: FormData) {

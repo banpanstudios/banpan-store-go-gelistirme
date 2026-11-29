@@ -6,10 +6,12 @@ import { appReviews } from '@/lib/db/schema'
 import { eq, desc } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
+import { isAccountRestricted } from '@/lib/account-access'
 
 async function getUser() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) throw new Error('Oturum açmanız gerekiyor.')
+  if (await isAccountRestricted(session.user.id)) throw new Error('Hesap askıya alınmış veya kapatılmış.')
   return session.user
 }
 

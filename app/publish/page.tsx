@@ -6,10 +6,12 @@ import { desc, eq } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { PublishWorkspace } from '@/components/publish-workspace'
+import { isAccountRestricted } from '@/lib/account-access'
 
 export default async function PublishPage({ searchParams }: { searchParams: Promise<{ appId?: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) redirect('/sign-in')
+  if (await isAccountRestricted(session.user.id)) redirect('/?restricted=1')
   const ownedApps = await db.select({ id: apps.id, name: apps.name, description: apps.description, status: apps.status }).from(apps).where(eq(apps.userId, session.user.id)).orderBy(desc(apps.createdAt))
   const { appId } = await searchParams
 

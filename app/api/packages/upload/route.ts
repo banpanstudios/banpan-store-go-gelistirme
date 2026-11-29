@@ -2,6 +2,7 @@ import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
 import { auth } from '@/lib/auth'
 import { headers } from 'next/headers'
 import { NextResponse } from 'next/server'
+import { isAccountRestricted } from '@/lib/account-access'
 
 const maxPackageSize = 250 * 1024 * 1024
 const allowedContentTypes = [
@@ -18,6 +19,10 @@ export async function POST(request: Request) {
 
   if (!session?.user) {
     return NextResponse.json({ error: 'Oturum açman gerekiyor.' }, { status: 401 })
+  }
+
+  if (await isAccountRestricted(session.user.id)) {
+    return NextResponse.json({ error: 'Hesap askıya alınmış veya kapatılmış.' }, { status: 403 })
   }
 
   if (!session.user.emailVerified) {

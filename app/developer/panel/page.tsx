@@ -6,10 +6,12 @@ import { eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { isAccountRestricted } from '@/lib/account-access'
 
 export default async function DeveloperPanelPage() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) redirect('/developer/login')
+  if (await isAccountRestricted(session.user.id)) redirect('/?restricted=1')
   const [developerApps, profiles] = await Promise.all([
     db.select({ id: apps.id, name: apps.name, version: apps.version, status: apps.status }).from(apps).where(eq(apps.userId, session.user.id)),
     db.select().from(developerProfiles).where(eq(developerProfiles.userId, session.user.id)).limit(1),

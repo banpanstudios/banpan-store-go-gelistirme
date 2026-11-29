@@ -3,8 +3,8 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'BANPAN Inc | BANPAN Store Go',
-  description: 'Uygulama keşfet, yayınla ve güvenle indir.',
+  title: 'BANPAN Store Go | Güvenli uygulama mağazası',
+  description: 'BANPAN Store Go üzerinde güvenilir uygulamaları keşfet, yayınla ve güvenle indir. Hesap, geliştirici ve güvenlik ayarlarını tek yerden yönet.',
   generator: 'v0.app',
   icons: {
     icon: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/3-aeyTdWalbsgRugOjdYGLoi21v287lY.png',
