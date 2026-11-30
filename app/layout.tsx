@@ -4,7 +4,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'BANPAN Store Go | Güvenli uygulama mağazası',
-  description: 'BANPAN Store Go üzerinde güvenilir uygulamaları keşfet, yayınla ve güvenle indir. Hesap, geliştirici ve güvenlik ayarlarını tek yerden yönet.',
+  description: 'BANPAN Store Go üzerinde güvenilir uygulamaları ve oyunları keşfet, yönetici mağaza duyurularını oku ve güvenle yayınla.',
   generator: 'v0.app',
   icons: {
     icon: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/3-aeyTdWalbsgRugOjdYGLoi21v287lY.png',
