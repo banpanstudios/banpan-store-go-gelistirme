@@ -303,6 +303,12 @@
   details[open] > :not(summary) { animation: content-enter .22s ease-out; }
   .ticker-track { animation: ticker-scroll 34s linear infinite; }
   .ticker:hover .ticker-track, .ticker:focus-within .ticker-track { animation-play-state: paused; }
+  main[data-animation-speed="slow"] { animation-duration: .72s; }
+  main[data-animation-speed="slow"] section, main[data-animation-speed="slow"] article { animation-duration: .63s; }
+  main[data-animation-speed="slow"] .ticker-track { animation-duration: 52s; }
+  main[data-animation-speed="fast"] { animation-duration: .28s; }
+  main[data-animation-speed="fast"] section, main[data-animation-speed="fast"] article { animation-duration: .24s; }
+  main[data-animation-speed="fast"] .ticker-track { animation-duration: 22s; }
 }
 
 @media (prefers-reduced-motion: reduce) {

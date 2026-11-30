@@ -15,10 +15,11 @@ async function getUserId() {
   return session.user.id
 }
 
-export async function updateUserSettings(input: { twoFactorEnabled?: boolean; passkeysEnabled?: boolean; notificationsEnabled?: boolean; defenderEnabled?: boolean; language?: string; theme?: string }) {
+export async function updateUserSettings(input: { twoFactorEnabled?: boolean; passkeysEnabled?: boolean; notificationsEnabled?: boolean; defenderEnabled?: boolean; language?: string; theme?: string; animationSpeed?: string }) {
   const userId = await getUserId()
   const current = await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1)
-  const values = { userId, twoFactorEnabled: input.twoFactorEnabled ?? current[0]?.twoFactorEnabled ?? false, passkeysEnabled: input.passkeysEnabled ?? current[0]?.passkeysEnabled ?? false, notificationsEnabled: input.notificationsEnabled ?? current[0]?.notificationsEnabled ?? true, defenderEnabled: input.defenderEnabled ?? current[0]?.defenderEnabled ?? true, language: input.language ?? current[0]?.language ?? 'tr', theme: input.theme ?? current[0]?.theme ?? 'system', updatedAt: new Date() }
+  if (input.animationSpeed && !['slow', 'normal', 'fast'].includes(input.animationSpeed)) throw new Error('Animasyon hızı seçimi geçersiz.')
+  const values = { userId, twoFactorEnabled: input.twoFactorEnabled ?? current[0]?.twoFactorEnabled ?? false, passkeysEnabled: input.passkeysEnabled ?? current[0]?.passkeysEnabled ?? false, notificationsEnabled: input.notificationsEnabled ?? current[0]?.notificationsEnabled ?? true, defenderEnabled: input.defenderEnabled ?? current[0]?.defenderEnabled ?? true, language: input.language ?? current[0]?.language ?? 'tr', theme: input.theme ?? current[0]?.theme ?? 'system', animationSpeed: input.animationSpeed ?? current[0]?.animationSpeed ?? 'normal', updatedAt: new Date() }
   if (current[0]) await db.update(userSettings).set(values).where(eq(userSettings.userId, userId))
   else await db.insert(userSettings).values(values)
   return values
@@ -33,6 +34,7 @@ export async function updateDeveloperPreferences(formData: FormData) {
     defenderEnabled: formData.get('defenderEnabled') === 'on',
     language: current[0]?.language ?? 'tr',
     theme: current[0]?.theme ?? 'system',
+    animationSpeed: current[0]?.animationSpeed ?? 'normal',
     twoFactorEnabled: current[0]?.twoFactorEnabled ?? false,
     passkeysEnabled: current[0]?.passkeysEnabled ?? false,
     updatedAt: new Date(),

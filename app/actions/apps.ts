@@ -76,6 +76,11 @@ export async function submitPublishRequest(formData: FormData) {
   const ownerId = await userId()
   await assertAppSubmissionAllowed()
   const appId = String(formData.get('appId'))
+  const owned = await db.select({ id: apps.id, status: apps.status }).from(apps).where(and(eq(apps.id, appId), eq(apps.userId, ownerId))).limit(1)
+  if (!owned[0] || !['draft', 'rejected'].includes(owned[0].status)) throw new Error('Bu uygulama için yayın başvurusu gönderilemiyor.')
+  const pricing = String(formData.get('pricing') || 'Ücretsiz')
+  const crexPrice = Number(formData.get('crexPrice') || 0)
+  if (!['Ücretsiz', 'Ücretli'].includes(pricing) || !Number.isSafeInteger(crexPrice) || (pricing === 'Ücretli' && (crexPrice < 1 || crexPrice > 100000))) throw new Error('Uygulama fiyatı geçersiz.')
   const answers = {
     content: String(formData.get('content') || ''),
     privacy: String(formData.get('privacy') || ''),
@@ -90,7 +95,8 @@ export async function submitPublishRequest(formData: FormData) {
     ageRating: String(formData.get('ageRating') || ''),
     policyUrl: String(formData.get('policyUrl') || ''),
     collectedData: String(formData.get('collectedData') || ''),
-    pricing: String(formData.get('pricing') || 'Ücretsiz'),
+    pricing,
+    crexPrice: pricing === 'Ücretli' ? crexPrice : 0,
     inAppPurchases: String(formData.get('inAppPurchases') || 'Hayır'),
     regions: String(formData.get('regions') || 'Tüm ülkeler'),
   }

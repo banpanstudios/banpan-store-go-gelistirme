@@ -3,7 +3,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { db } from '@/lib/db'
-import { adminSettings, apps, publishRequests, storeNotifications, user } from '@/lib/db/schema'
+import { adminSettings, apps, crexFonts, publishRequests, storeNotifications, user } from '@/lib/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -83,6 +83,25 @@ export async function approveApp(appId: string, formData: FormData) {
   revalidatePath('/admin')
 }
 
+export async function approveCrexFont(fontId: string, formData: FormData) {
+  await requireAdminPassword(formData)
+  const [font] = await db.select({ ownerId: crexFonts.ownerId }).from(crexFonts).where(and(eq(crexFonts.id, fontId), eq(crexFonts.status, 'pending'))).limit(1)
+  if (!font) throw new Error('Bu yazı tipi artık incelemede değil.')
+  await db.update(crexFonts).set({ status: 'approved' }).where(and(eq(crexFonts.id, fontId), eq(crexFonts.status, 'pending')))
+  await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: font.ownerId, senderId: 'storego-admin', kind: 'notice', title: 'Yazı tipin mağazada', body: 'Yazı tipi başvurun onaylandı ve Crex mağazasında yayına alındı.' })
+  revalidatePath('/admin')
+  revalidatePath('/crex')
+}
+
+export async function rejectCrexFont(fontId: string, formData: FormData) {
+  await requireAdminPassword(formData)
+  const [font] = await db.select({ ownerId: crexFonts.ownerId }).from(crexFonts).where(and(eq(crexFonts.id, fontId), eq(crexFonts.status, 'pending'))).limit(1)
+  if (!font) throw new Error('Bu yazı tipi artık incelemede değil.')
+  await db.update(crexFonts).set({ status: 'rejected' }).where(and(eq(crexFonts.id, fontId), eq(crexFonts.status, 'pending')))
+  await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: font.ownerId, senderId: 'storego-admin', kind: 'notice', title: 'Yazı tipi başvurusu güncellendi', body: 'Yazı tipi başvurun bu incelemede onaylanmadı.' })
+  revalidatePath('/admin')
+}
+
 export async function rejectApp(appId: string, formData: FormData) {
   await requireAdminPassword(formData)
   const [pending] = await db.select({ userId: apps.userId }).from(apps).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).limit(1)
@@ -154,6 +173,9 @@ export async function getAdminData() {
   ])
   const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true }
   const pendingApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, createdAt: apps.createdAt, category: apps.category, description: apps.description, version: apps.version, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(eq(apps.status, 'pending_review'))
-  const publishedApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt }).from(apps).where(eq(apps.status, 'published'))
-  return { users, pendingApps, publishedApps, settings }
+  const [publishedApps, pendingFonts] = await Promise.all([
+    db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt }).from(apps).where(eq(apps.status, 'published')),
+    db.select({ id: crexFonts.id, ownerId: crexFonts.ownerId, name: crexFonts.name, description: crexFonts.description, fileUrl: crexFonts.fileUrl, price: crexFonts.price, ownerName: user.name, ownerEmail: user.email }).from(crexFonts).leftJoin(user, eq(user.id, crexFonts.ownerId)).where(eq(crexFonts.status, 'pending')),
+  ])
+  return { users, pendingApps, publishedApps, pendingFonts, settings }
 }
