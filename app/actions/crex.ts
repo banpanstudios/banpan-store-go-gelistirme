@@ -72,27 +72,6 @@ export async function buyFontWithCrex(fontId: string) {
   return result
 }
 
-export async function recordAppDownload(appId: string) {
-  const userId = await requireUser()
-  const [app] = await db.select({ id: apps.id, ownerId: apps.userId, packageUrl: apps.packageUrl, answers: publishRequests.answers }).from(apps).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(and(eq(apps.id, appId), eq(apps.status, 'published'))).limit(1)
-  if (!app?.packageUrl) throw new Error('İndirilebilir paket bulunamadı.')
-  if (app.ownerId === userId) throw new Error('Geliştirici kendi uygulamasını indirerek Crex kazanamaz.')
-  const details = (app.answers ?? {}) as Record<string, unknown>
-  if (details.pricing === 'Ücretli') {
-    const [purchase] = await db.select({ id: crexPurchases.id }).from(crexPurchases).where(and(eq(crexPurchases.userId, userId), eq(crexPurchases.appId, appId))).limit(1)
-    if (!purchase) throw new Error('Ücretli uygulamayı indirmek için önce Crex ile satın al.')
-  }
-  const [existing] = await db.select({ id: crexEntitlements.id }).from(crexEntitlements).where(and(eq(crexEntitlements.userId, userId), eq(crexEntitlements.itemType, 'download'), eq(crexEntitlements.itemId, appId))).limit(1)
-  if (!existing) {
-    await db.transaction(async (tx) => {
-      const [inserted] = await tx.insert(crexEntitlements).values({ id: crypto.randomUUID(), userId, itemType: 'download', itemId: appId }).onConflictDoNothing().returning({ id: crexEntitlements.id })
-      if (inserted) await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: 2, reason: 'download_reward', referenceId: appId })
-    })
-  }
-  revalidatePath('/')
-  return app.packageUrl
-}
-
 export async function submitCrexFont(formData: FormData) {
   const ownerId = await requireUser()
   const name = String(formData.get('name') ?? '').trim()

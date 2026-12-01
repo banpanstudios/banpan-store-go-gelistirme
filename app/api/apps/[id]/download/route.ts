@@ -1,0 +1,83 @@
+import { auth } from '@/lib/auth'
+import { db } from '@/lib/db'
+import { apps, crexEntitlements, crexLedger, crexPurchases, publishRequests } from '@/lib/db/schema'
+import { isAccountRestricted } from '@/lib/account-access'
+import { and, eq } from 'drizzle-orm'
+import { headers } from 'next/headers'
+import { revalidatePath } from 'next/cache'
+
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user) return Response.json({ error: 'İndirmek için giriş yapmalısınız.' }, { status: 401 })
+  if (await isAccountRestricted(session.user.id)) {
+    return Response.json({ error: 'Hesap kısıtlı olduğu için indirme yapılamıyor.' }, { status: 403 })
+  }
+
+  const { id } = await params
+  const [app] = await db
+    .select({ id: apps.id, ownerId: apps.userId, name: apps.name, packageUrl: apps.packageUrl, answers: publishRequests.answers })
+    .from(apps)
+    .leftJoin(publishRequests, eq(publishRequests.appId, apps.id))
+    .where(and(eq(apps.id, id), eq(apps.status, 'published')))
+    .limit(1)
+
+  if (!app?.packageUrl) return Response.json({ error: 'Yayınlanmış indirilebilir paket bulunamadı.' }, { status: 404 })
+  if (app.ownerId === session.user.id) return Response.json({ error: 'Kendi uygulamanızı bu indirme bağlantısından indiremezsiniz.' }, { status: 403 })
+
+  const details = (app.answers ?? {}) as Record<string, unknown>
+  if (details.pricing === 'Ücretli') {
+    const [purchase] = await db
+      .select({ id: crexPurchases.id })
+      .from(crexPurchases)
+      .where(and(eq(crexPurchases.userId, session.user.id), eq(crexPurchases.appId, id)))
+      .limit(1)
+    if (!purchase) return Response.json({ error: 'Ücretli uygulamayı indirmek için önce Crex ile satın almalısınız.' }, { status: 403 })
+  }
+
+  let packageUrl: URL
+  try {
+    packageUrl = new URL(app.packageUrl)
+  } catch {
+    return Response.json({ error: 'Uygulama paketi için geçerli bir indirme adresi bulunamadı.' }, { status: 502 })
+  }
+
+  const extension = packageUrl.pathname.match(/\.(apk|exe|zip)$/i)?.[1]?.toLowerCase()
+  if (packageUrl.protocol !== 'https:' || !packageUrl.hostname.endsWith('.public.blob.vercel-storage.com') || !extension) {
+    return Response.json({ error: 'Uygulama paketinin indirme adresi geçersiz.' }, { status: 502 })
+  }
+
+  let packageResponse: Response
+  try {
+    packageResponse = await fetch(packageUrl, { cache: 'no-store', redirect: 'error' })
+  } catch {
+    return Response.json({ error: 'Paket sunucusuna şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.' }, { status: 502 })
+  }
+  if (!packageResponse.ok || !packageResponse.body) {
+    return Response.json({ error: 'Uygulama paketi şu anda indirilemiyor.' }, { status: 502 })
+  }
+
+  await db.transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(crexEntitlements)
+      .values({ id: crypto.randomUUID(), userId: session.user.id, itemType: 'download', itemId: id })
+      .onConflictDoNothing()
+      .returning({ id: crexEntitlements.id })
+    if (inserted) {
+      await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId: session.user.id, amount: 2, reason: 'download_reward', referenceId: id })
+    }
+  })
+  revalidatePath('/')
+
+  const safeName = app.name.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'application'
+  const filename = `${safeName}.${extension}`
+  const responseHeaders = new Headers({
+    'Content-Type': 'application/octet-stream',
+    'Content-Disposition': `attachment; filename="${filename}"`,
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff',
+  })
+  const contentLength = packageResponse.headers.get('content-length')
+  if (contentLength) responseHeaders.set('Content-Length', contentLength)
+
+  return new Response(packageResponse.body, { headers: responseHeaders })
+}
