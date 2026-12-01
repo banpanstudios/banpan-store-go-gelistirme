@@ -9,10 +9,13 @@
     "start": "next start"
   },
   "dependencies": {
+    "@ai-sdk/cohere": "^4.0.89",
+    "@ai-sdk/react": "^4.0.190",
     "@base-ui/react": "^1.5.0",
     "@better-auth/passkey": "^1.7.10",
     "@vercel/analytics": "1.6.1",
     "@vercel/blob": "^2.8.2",
+    "ai": "^7.0.185",
     "better-auth": "^1.7.7",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
