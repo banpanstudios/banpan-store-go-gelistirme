@@ -1,8 +1,8 @@
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { apps, crexEntitlements, crexLedger, crexPurchases, publishRequests } from '@/lib/db/schema'
+import { adminSettings, apps, crexEntitlements, crexLedger, crexPurchases, publishRequests } from '@/lib/db/schema'
 import { isAccountRestricted } from '@/lib/account-access'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull, lte, or } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 
@@ -18,7 +18,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     .select({ id: apps.id, ownerId: apps.userId, name: apps.name, packageUrl: apps.packageUrl, answers: publishRequests.answers })
     .from(apps)
     .leftJoin(publishRequests, eq(publishRequests.appId, apps.id))
-    .where(and(eq(apps.id, id), eq(apps.status, 'published')))
+    .where(and(eq(apps.id, id), eq(apps.status, 'published'), or(isNull(apps.storeHiddenUntil), lte(apps.storeHiddenUntil, new Date()))))
     .limit(1)
 
   if (!app?.packageUrl) return Response.json({ error: 'Yayınlanmış indirilebilir paket bulunamadı.' }, { status: 404 })
@@ -63,7 +63,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .onConflictDoNothing()
       .returning({ id: crexEntitlements.id })
     if (inserted) {
-      await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId: session.user.id, amount: 2, reason: 'download_reward', referenceId: id })
+      const [settings] = await tx.select({ downloadReward: adminSettings.downloadReward }).from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1)
+      const downloadReward = Math.max(0, settings?.downloadReward ?? 2)
+      if (downloadReward > 0) await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId: session.user.id, amount: downloadReward, reason: 'download_reward', referenceId: id })
     }
   })
   revalidatePath('/')

@@ -2,8 +2,8 @@
 
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { apps, crexEntitlements, crexFonts, crexLedger, crexPurchases, publishRequests } from '@/lib/db/schema'
-import { and, eq, sql } from 'drizzle-orm'
+import { adminSettings, apps, crexEntitlements, crexFonts, crexLedger, crexPurchases, publishRequests } from '@/lib/db/schema'
+import { and, eq, isNull, lte, or, sql } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { isAccountRestricted } from '@/lib/account-access'
@@ -28,7 +28,7 @@ export async function buyAppWithCrex(appId: string) {
   const userId = await requireUser()
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`)
-    const [app] = await tx.select({ id: apps.id, ownerId: apps.userId, answers: publishRequests.answers }).from(apps).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(and(eq(apps.id, appId), eq(apps.status, 'published'))).limit(1)
+    const [app] = await tx.select({ id: apps.id, ownerId: apps.userId, answers: publishRequests.answers }).from(apps).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(and(eq(apps.id, appId), eq(apps.status, 'published'), or(isNull(apps.storeHiddenUntil), lte(apps.storeHiddenUntil, new Date())))).limit(1)
     if (!app) throw new Error('Uygulama mağazada bulunamadı.')
     if (app.ownerId === userId) throw new Error('Kendi uygulamanı satın alamazsın.')
     const alreadyOwned = await tx.select({ id: crexPurchases.id }).from(crexPurchases).where(and(eq(crexPurchases.userId, userId), eq(crexPurchases.appId, appId))).limit(1)
@@ -42,7 +42,9 @@ export async function buyAppWithCrex(appId: string) {
     await tx.insert(crexPurchases).values({ id: purchaseId, userId, appId, price })
     await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: -price, reason: 'app_purchase', referenceId: purchaseId })
     await tx.insert(crexEntitlements).values({ id: crypto.randomUUID(), userId, itemType: 'app', itemId: appId })
-    await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: 4, reason: 'purchase_reward', referenceId: purchaseId })
+    const [settings] = await tx.select({ purchaseReward: adminSettings.purchaseReward }).from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1)
+    const purchaseReward = Math.max(0, settings?.purchaseReward ?? 4)
+    if (purchaseReward > 0) await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: purchaseReward, reason: 'purchase_reward', referenceId: purchaseId })
     const [updatedWallet] = await tx.select({ balance: sql<number>`coalesce(sum(${crexLedger.amount}), 0)::int` }).from(crexLedger).where(eq(crexLedger.userId, userId))
     return { success: true, balance: Number(updatedWallet?.balance ?? 0) }
   }).then((result) => {

@@ -72,6 +72,20 @@ export async function unpublishApp(appId: string) {
   revalidatePath('/publish')
 }
 
+function validatePreviewUrl(value: string) {
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  if (trimmed.length > 500) throw new Error('Web önizleme adresi çok uzun.')
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    throw new Error('Web önizleme adresi geçerli bir HTTPS adresi olmalı.')
+  }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('Web önizleme adresi güvenlik için HTTPS olmalı.')
+  return parsed.toString()
+}
+
 export async function submitPublishRequest(formData: FormData) {
   const ownerId = await userId()
   await assertAppSubmissionAllowed()
@@ -99,6 +113,7 @@ export async function submitPublishRequest(formData: FormData) {
     crexPrice: pricing === 'Ücretli' ? crexPrice : 0,
     inAppPurchases: String(formData.get('inAppPurchases') || 'Hayır'),
     regions: String(formData.get('regions') || 'Tüm ülkeler'),
+    previewUrl: validatePreviewUrl(String(formData.get('previewUrl') || '')),
   }
   await db.insert(publishRequests).values({ id: crypto.randomUUID(), appId, userId: ownerId, answers })
   await db.update(apps).set({ status: 'pending_review', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))

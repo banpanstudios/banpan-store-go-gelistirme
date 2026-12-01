@@ -4,7 +4,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { db } from '@/lib/db'
 import { adminSettings, apps, crexFonts, publishRequests, storeNotifications, user } from '@/lib/db/schema'
-import { and, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { verifyAdminChallenge } from '@/lib/admin-captcha'
@@ -112,6 +112,75 @@ export async function rejectApp(appId: string, formData: FormData) {
   revalidatePath('/admin')
 }
 
+export async function updateAppLifecycle(formData: FormData) {
+  await requireAdminPassword(formData)
+  const appId = String(formData.get('appId') ?? '')
+  const action = String(formData.get('action') ?? '')
+  const [app] = await db.select({ id: apps.id, slug: apps.slug, name: apps.name, userId: apps.userId, status: apps.status, storeHiddenUntil: apps.storeHiddenUntil }).from(apps).where(eq(apps.id, appId)).limit(1)
+  if (!app) throw new Error('Uygulama bulunamadı.')
+
+  const now = new Date()
+  let status = app.status
+  let storeHiddenUntil = app.storeHiddenUntil
+  let requestStatus: string | null = null
+  let noticeTitle = ''
+  let noticeBody = ''
+
+  if (action === 'suspend') {
+    if (app.status !== 'published') throw new Error('Yalnızca yayındaki uygulamalar askıya alınabilir.')
+    status = 'suspended'
+    storeHiddenUntil = null
+    requestStatus = 'suspended'
+    noticeTitle = 'Uygulaman geçici olarak askıya alındı'
+    noticeBody = 'Yönetici uygulamanı mağazadan geçici olarak askıya aldı. Ayrıntılar için destek ekibiyle iletişime geçebilirsin.'
+  } else if (action === 'publish') {
+    if (app.status !== 'suspended') throw new Error('Yalnızca askıya alınmış uygulamalar yeniden yayınlanabilir.')
+    status = 'published'
+    storeHiddenUntil = null
+    requestStatus = 'approved'
+    noticeTitle = 'Uygulaman yeniden yayınlandı'
+    noticeBody = 'Uygulaman yönetici tarafından tekrar mağazada yayınlandı.'
+  } else if (action === 'hide') {
+    if (app.status !== 'published') throw new Error('Yalnızca yayındaki uygulamalar geçici olarak kaldırılabilir.')
+    const days = Number(formData.get('hideDays'))
+    if (![1, 7, 30, 90].includes(days)) throw new Error('Geçici kaldırma süresi geçersiz.')
+    storeHiddenUntil = new Date(now.getTime() + days * 24 * 60 * 60 * 1000)
+    noticeTitle = 'Uygulaman geçici olarak mağazadan gizlendi'
+    noticeBody = `Uygulaman yaklaşık ${days} gün sonra otomatik olarak yeniden mağazada görünecek.`
+  } else if (action === 'show') {
+    if (app.status !== 'published') throw new Error('Yalnızca yayındaki uygulamalar görünür yapılabilir.')
+    storeHiddenUntil = null
+    noticeTitle = 'Uygulaman tekrar mağazada görünür'
+    noticeBody = 'Yönetici uygulamanın geçici mağaza gizlemesini kaldırdı.'
+  } else if (action === 'remove') {
+    if (app.status === 'removed') throw new Error('Uygulama zaten mağazadan kaldırılmış.')
+    status = 'removed'
+    storeHiddenUntil = null
+    requestStatus = 'removed'
+    noticeTitle = 'Uygulaman mağazadan kaldırıldı'
+    noticeBody = 'Uygulaman mağaza listelemelerinden kaldırıldı. Yönetici panelinden geri yüklenebilir.'
+  } else if (action === 'restore') {
+    if (app.status !== 'removed') throw new Error('Yalnızca mağazadan kaldırılmış uygulamalar geri yüklenebilir.')
+    status = 'draft'
+    storeHiddenUntil = null
+    requestStatus = 'withdrawn'
+    noticeTitle = 'Uygulaman taslaklara geri yüklendi'
+    noticeBody = 'Uygulaman mağazada yayınlanmıyor. Geliştirici panelinden yeni bir yayın başvurusu gönderebilirsin.'
+  } else {
+    throw new Error('Uygulama işlemi geçersiz.')
+  }
+
+  await db.update(apps).set({ status, storeHiddenUntil, updatedAt: now }).where(eq(apps.id, appId))
+  if (requestStatus) await db.update(publishRequests).set({ status: requestStatus }).where(eq(publishRequests.appId, appId))
+  await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: app.userId, senderId: 'storego-admin', kind: 'notice', title: noticeTitle, body: noticeBody })
+  revalidatePath('/')
+  revalidatePath('/apps')
+  revalidatePath('/crex')
+  revalidatePath(`/apps/${app.slug}`)
+  revalidatePath('/publish')
+  revalidatePath('/admin')
+}
+
 export async function revokeDeveloper(userId: string, formData: FormData) {
   await requireAdminPassword(formData)
   await db.update(user).set({ emailVerified: false, updatedAt: new Date() }).where(eq(user.id, userId))
@@ -156,13 +225,22 @@ export async function sendAdminMessage(formData: FormData) {
 
 export async function updateAdminSettings(formData: FormData) {
   await requireAdminPassword(formData)
+  const downloadReward = Number(formData.get('downloadReward'))
+  const purchaseReward = Number(formData.get('purchaseReward'))
+  if (!Number.isSafeInteger(downloadReward) || downloadReward < 0 || downloadReward > 10000 || !Number.isSafeInteger(purchaseReward) || purchaseReward < 0 || purchaseReward > 10000) {
+    throw new Error('Crex ödülleri 0 ile 10.000 arasında tam sayı olmalı.')
+  }
   const values = {
     requireVerifiedDevelopers: formData.get('requireVerifiedDevelopers') === 'on',
     allowAppSubmissions: formData.get('allowAppSubmissions') === 'on',
+    downloadReward,
+    purchaseReward,
     updatedAt: new Date(),
   }
   await db.insert(adminSettings).values({ id: 'default', ...values }).onConflictDoUpdate({ target: adminSettings.id, set: values })
   revalidatePath('/admin')
+  revalidatePath('/')
+  revalidatePath('/apps')
 }
 
 export async function getAdminData() {
@@ -171,11 +249,12 @@ export async function getAdminData() {
     db.select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, isSuspended: user.isSuspended, isClosed: user.isClosed, badge: user.badge, createdAt: user.createdAt }).from(user).orderBy(user.createdAt),
     db.select().from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1),
   ])
-  const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true }
+  const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true, downloadReward: 2, purchaseReward: 4 }
   const pendingApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, createdAt: apps.createdAt, category: apps.category, description: apps.description, version: apps.version, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(eq(apps.status, 'pending_review'))
-  const [publishedApps, pendingFonts] = await Promise.all([
+  const [publishedApps, managedApps, pendingFonts] = await Promise.all([
     db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt }).from(apps).where(eq(apps.status, 'published')),
+    db.select({ id: apps.id, name: apps.name, slug: apps.slug, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, createdAt: apps.createdAt, category: apps.category, version: apps.version, storeHiddenUntil: apps.storeHiddenUntil, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).orderBy(desc(apps.createdAt)),
     db.select({ id: crexFonts.id, ownerId: crexFonts.ownerId, name: crexFonts.name, description: crexFonts.description, fileUrl: crexFonts.fileUrl, price: crexFonts.price, ownerName: user.name, ownerEmail: user.email }).from(crexFonts).leftJoin(user, eq(user.id, crexFonts.ownerId)).where(eq(crexFonts.status, 'pending')),
   ])
-  return { users, pendingApps, publishedApps, pendingFonts, settings }
+  return { users, pendingApps, publishedApps, managedApps, pendingFonts, settings }
 }
