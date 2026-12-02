@@ -8,6 +8,7 @@ type CrexPointsPanelProps = {
   downloadReward: number
   purchaseReward: number
   transactions: CrexTransaction[]
+  cardEnabled: boolean
 }
 
 const transactionLabels: Record<string, string> = {
@@ -23,7 +24,7 @@ const pointRules = [
   { action: 'Uygulama veya yazı tipi alma', reward: () => 'Ürün fiyatı', note: 'Satın alımda bakiyenden düşülür' },
 ]
 
-export function CrexPointsPanel({ balance, downloadReward, purchaseReward, transactions }: CrexPointsPanelProps) {
+export function CrexPointsPanel({ balance, downloadReward, purchaseReward, transactions, cardEnabled }: CrexPointsPanelProps) {
   return (
     <section id="crex-points" aria-labelledby="crex-points-title" className="mt-12 scroll-mt-24 rounded-3xl border border-white/10 bg-[#14151a] p-5 sm:p-7 lg:p-8">
       <div className="flex flex-wrap items-start justify-between gap-5">
@@ -38,11 +39,14 @@ export function CrexPointsPanel({ balance, downloadReward, purchaseReward, trans
       </div>
 
       <div className="mt-6 grid gap-5 xl:grid-cols-[.8fr_1.2fr]">
-        <article className="rounded-2xl border border-[#263541] bg-gradient-to-br from-[#122431] to-[#17191f] p-5 sm:p-6">
-          <div className="flex items-center gap-3 text-[#8ce1ff]"><Coins aria-hidden="true" className="size-5" /><h3 className="text-sm font-bold text-zinc-200">Mevcut bakiyen</h3></div>
-          <p className="mt-5 flex items-baseline gap-2"><span className="text-4xl font-black tracking-tight text-white">{balance.toLocaleString('tr-TR')}</span><span className="text-sm font-bold text-[#8ce1ff]">CREX</span></p>
-          <p className="mt-3 text-xs leading-5 text-zinc-400">Puanlar indirme ve satın alma işlemlerinde otomatik güncellenir.</p>
-        </article>
+        {cardEnabled ? <article className="relative isolate overflow-hidden rounded-[1.6rem] border border-cyan-100/20 bg-gradient-to-br from-[#123c52] via-[#0d2234] to-[#171527] p-5 shadow-[0_22px_55px_-25px_rgba(34,211,238,.45)] sm:p-6">
+          <div className="absolute -right-12 -top-16 -z-10 size-48 rounded-full border-[24px] border-cyan-100/10" aria-hidden="true" />
+          <div className="absolute bottom-0 right-0 -z-10 size-44 rounded-full bg-blue-500/15 blur-3xl" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-3 text-[#8ce1ff]"><Coins aria-hidden="true" className="size-5" /><h3 className="text-sm font-bold text-zinc-100">BANPAN Pay</h3></div><span className="rounded-full border border-cyan-100/20 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.14em] text-cyan-100">Sanal Crex kartı</span></div>
+          <p className="mt-8 text-xs font-semibold uppercase tracking-[.16em] text-white/60">Mağaza içi puan bakiyesi</p>
+          <p className="mt-2 flex items-baseline gap-2"><span className="text-4xl font-black tracking-tight text-white">{balance.toLocaleString('tr-TR')}</span><span className="text-sm font-bold text-[#8ce1ff]">CREX</span></p>
+          <div className="mt-6 flex items-end justify-between gap-3 border-t border-white/10 pt-4"><p className="max-w-[15rem] text-[11px] leading-5 text-white/65">Gerçek banka kartı değildir. Sadece Crex puanlarını mağaza ürünlerinde kullanır.</p><Link href="/crex" className="shrink-0 rounded-lg bg-cyan-300 px-3 py-2 text-xs font-extrabold text-[#07121a] transition hover:bg-cyan-100">Puan harca</Link></div>
+        </article> : <article className="rounded-2xl border border-[#263541] bg-gradient-to-br from-[#122431] to-[#17191f] p-5 sm:p-6"><div className="flex items-center gap-3 text-[#8ce1ff]"><Coins aria-hidden="true" className="size-5" /><h3 className="text-sm font-bold text-zinc-200">Mevcut Crex bakiyen</h3></div><p className="mt-5 flex items-baseline gap-2"><span className="text-4xl font-black tracking-tight text-white">{balance.toLocaleString('tr-TR')}</span><span className="text-sm font-bold text-[#8ce1ff]">CREX</span></p><Link href="/crex" className="mt-3 inline-block text-xs font-bold text-[#8ce1ff]">Crex mağazasına git →</Link></article>}
 
         <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#101115]">
           <div className="border-b border-white/10 px-4 py-3.5"><h3 className="text-sm font-bold text-white">Crex puan tablosu</h3></div>
