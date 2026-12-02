@@ -295,6 +295,27 @@
   to { transform: translateX(-50%); }
 }
 
+@keyframes crex-card-shine {
+  0%, 100% { transform: translateX(-140%) rotate(14deg); opacity: 0; }
+  35% { opacity: .45; }
+  65% { transform: translateX(220%) rotate(14deg); opacity: 0; }
+}
+
+.crex-card-glow::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% 0;
+  width: 28%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .16), transparent);
+  animation: crex-card-shine 7s ease-in-out infinite;
+}
+
+[data-animations-enabled="false"] *, [data-animations-enabled="false"] *::before, [data-animations-enabled="false"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   main { animation: page-enter .48s cubic-bezier(.2,.75,.3,1); }
   main section, main article { animation: content-enter .42s cubic-bezier(.2,.75,.3,1); }

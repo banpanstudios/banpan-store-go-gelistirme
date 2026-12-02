@@ -230,17 +230,37 @@ export async function updateAdminSettings(formData: FormData) {
   if (!Number.isSafeInteger(downloadReward) || downloadReward < 0 || downloadReward > 10000 || !Number.isSafeInteger(purchaseReward) || purchaseReward < 0 || purchaseReward > 10000) {
     throw new Error('Crex ödülleri 0 ile 10.000 arasında tam sayı olmalı.')
   }
+  const accountPurpose = String(formData.get('accountPurpose') ?? '').trim()
+  const supportAddress = String(formData.get('supportAddress') ?? '').trim()
+  const supportPhone = String(formData.get('supportPhone') ?? '').trim()
+  const supportEmail = String(formData.get('supportEmail') ?? '').trim().toLowerCase()
+  const storeAnnouncement = String(formData.get('storeAnnouncement') ?? '').trim()
+  const gameRotationMinutes = Number(formData.get('gameRotationMinutes'))
+  if (accountPurpose.length < 10 || accountPurpose.length > 500 || supportAddress.length > 180 || supportPhone.length > 40 || storeAnnouncement.length > 180 || !Number.isSafeInteger(gameRotationMinutes) || gameRotationMinutes < 1 || gameRotationMinutes > 60) {
+    throw new Error('Mağaza bilgilerini ve görsel döngüsü süresini kontrol edin.')
+  }
+  if (supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) throw new Error('Destek e-posta adresi geçersiz.')
   const values = {
     requireVerifiedDevelopers: formData.get('requireVerifiedDevelopers') === 'on',
     allowAppSubmissions: formData.get('allowAppSubmissions') === 'on',
     downloadReward,
     purchaseReward,
+    accountPurpose,
+    supportAddress,
+    supportPhone,
+    supportEmail,
+    storeAnnouncement: storeAnnouncement || 'BANPAN Store Go’da keşfet, kazan ve paylaş.',
+    crexCardEnabled: formData.get('crexCardEnabled') === 'on',
+    crexAdsEnabled: formData.get('crexAdsEnabled') === 'on',
+    animationsEnabled: formData.get('animationsEnabled') === 'on',
+    gameRotationMinutes,
     updatedAt: new Date(),
   }
   await db.insert(adminSettings).values({ id: 'default', ...values }).onConflictDoUpdate({ target: adminSettings.id, set: values })
   revalidatePath('/admin')
   revalidatePath('/')
   revalidatePath('/apps')
+  revalidatePath('/crex')
 }
 
 export async function getAdminData() {
@@ -249,7 +269,7 @@ export async function getAdminData() {
     db.select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, isSuspended: user.isSuspended, isClosed: user.isClosed, badge: user.badge, createdAt: user.createdAt }).from(user).orderBy(user.createdAt),
     db.select().from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1),
   ])
-  const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true, downloadReward: 2, purchaseReward: 4 }
+  const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true, downloadReward: 2, purchaseReward: 4, accountPurpose: 'Hesaplar uygulama ve oyunları keşfetmek, Crex puanları kazanıp kullanmak ve güvenilir ürünler yayımlamak için açılır.', supportAddress: 'Türkiye', supportPhone: '', supportEmail: 'support@banpansoftware.com', storeAnnouncement: 'BANPAN Store Go’da keşfet, kazan ve paylaş.', crexCardEnabled: true, crexAdsEnabled: true, animationsEnabled: true, gameRotationMinutes: 5 }
   const pendingApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, createdAt: apps.createdAt, category: apps.category, description: apps.description, version: apps.version, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(eq(apps.status, 'pending_review'))
   const [publishedApps, managedApps, pendingFonts] = await Promise.all([
     db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt }).from(apps).where(eq(apps.status, 'published')),

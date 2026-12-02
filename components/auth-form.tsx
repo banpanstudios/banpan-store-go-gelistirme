@@ -13,6 +13,7 @@ export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-u
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!window.confirm(mode === 'sign-in' ? 'BANPAN mağazasına giriş yapmak istediğinize emin misiniz?' : 'BANPAN mağazasında hesabınızı oluşturmak istediğinize emin misiniz?')) return
     setError('')
     setPending(true)
 
@@ -36,6 +37,7 @@ export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-u
   }
 
   async function signInWithPasskey() {
+    if (!window.confirm('BANPAN mağazasına geçiş anahtarıyla giriş yapmak istediğinize emin misiniz?')) return
     setError('')
     setPending(true)
     const result = await authClient.signIn.passkey()
