@@ -4,7 +4,7 @@ import { authClient } from '@/lib/auth-client'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-const inputClassName = 'h-12 w-full rounded-xl border border-[#d9e0ea] bg-white px-4 text-sm font-semibold text-[#101827] outline-none transition placeholder:font-medium placeholder:text-[#98a2b2] focus-visible:border-[#1769e0] focus-visible:ring-4 focus-visible:ring-[#1769e0]/15'
+const inputClassName = 'h-12 w-full rounded-xl border border-[#deddd9] bg-white px-4 text-sm font-semibold text-[#17191d] outline-none transition placeholder:font-medium placeholder:text-[#9a9ca2] focus-visible:border-[#ed3447] focus-visible:ring-4 focus-visible:ring-[#ed3447]/10'
 
 export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-up'; redirectTo?: string }) {
   const router = useRouter()
@@ -66,13 +66,13 @@ export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-u
         <input id="auth-password" name="password" type="password" autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} minLength={8} required className={inputClassName} placeholder={mode === 'sign-in' ? 'Parolanızı girin' : 'En az 8 karakter'} />
       </label>
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-6 text-red-800">{error}</p>}
-      <button disabled={pending} className="h-12 rounded-xl bg-[#101827] text-sm font-extrabold text-white shadow-sm transition hover:bg-[#1e293b] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1769e0]/25 disabled:cursor-wait disabled:opacity-60">
+      <button disabled={pending} className="h-12 rounded-xl bg-[#ed3447] text-sm font-extrabold text-white shadow-sm transition hover:bg-[#d52d3e] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ed3447]/25 disabled:cursor-wait disabled:opacity-60">
         {pending ? 'İşleminiz sürüyor…' : mode === 'sign-in' ? 'Giriş yapınız' : 'Hesabınızı oluşturunuz'}
       </button>
       {mode === 'sign-in' && (
         <>
           <div className="flex items-center gap-3 text-xs font-semibold text-[#7c8798]" aria-hidden="true"><span className="h-px flex-1 bg-[#dce3ed]" /> veya <span className="h-px flex-1 bg-[#dce3ed]" /></div>
-          <button type="button" disabled={pending} onClick={signInWithPasskey} className="h-12 rounded-xl border border-[#1769e0] bg-white text-sm font-extrabold text-[#1459c7] transition hover:bg-[#f2f7ff] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1769e0]/20 disabled:cursor-wait disabled:opacity-60">
+          <button type="button" disabled={pending} onClick={signInWithPasskey} className="h-12 rounded-xl border border-[#ed3447] bg-white text-sm font-extrabold text-[#c52b3a] transition hover:bg-[#fff5f6] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ed3447]/15 disabled:cursor-wait disabled:opacity-60">
             Geçiş anahtarıyla giriş yapınız
           </button>
         </>
