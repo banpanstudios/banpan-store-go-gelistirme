@@ -46,7 +46,7 @@ export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-u
     setPending(false)
 
     if (result.error) {
-      setError('Geçiş anahtarıyla giriş yapılamadı. Lütfen kayıtlı anahtarınızı kontrol ederek yeniden deneyin.')
+      setError('Hesabınıza ait geçiş anahtarı bulamadık. Bir tane oluşturun.')
     } else {
       router.push(redirectTo)
       router.refresh()
