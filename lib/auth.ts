@@ -8,7 +8,7 @@ const baseURL = process.env.BETTER_AUTH_URL ?? (process.env.VERCEL_PROJECT_PRODU
 export const auth = betterAuth({
   database: pool,
   baseURL,
-  emailAndPassword: { enabled: true, autoSignIn: true },
+  emailAndPassword: { enabled: true, autoSignIn: true, revokeSessionsOnPasswordReset: true },
   appName: 'BANPAN Store Go',
   plugins: [passkey(), twoFactor({ issuer: 'BANPAN Store Go' })],
   trustedOrigins: [

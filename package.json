@@ -13,6 +13,7 @@
     "@ai-sdk/react": "^4.0.190",
     "@base-ui/react": "^1.5.0",
     "@better-auth/passkey": "^1.7.10",
+    "@better-auth/utils": "0.4.2",
     "@vercel/analytics": "1.6.1",
     "@vercel/blob": "^2.8.2",
     "ai": "^7.0.185",
