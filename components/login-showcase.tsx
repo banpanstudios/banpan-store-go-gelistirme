@@ -17,9 +17,9 @@ export function LoginShowcase() {
       <div className="pointer-events-none absolute -right-28 -top-28 size-80 rounded-full border-[48px] border-[#ed3447]/30" aria-hidden="true" />
       <div className="relative z-10"><BanpanWordmark inverse /></div>
       <div className="relative z-10 mt-20 max-w-xl">
-        <p className="text-[11px] font-extrabold uppercase tracking-[.24em] text-[#ff8490] sm:text-xs">Güvenilir uygulama ekosistemi</p>
-        <h2 className="mt-4 max-w-[24rem] text-4xl font-black leading-[1.02] tracking-[-.055em] sm:text-5xl xl:text-6xl">Oyun dünyana güvenle bağlan.</h2>
-        <p className="mt-4 max-w-sm text-sm font-medium leading-6 text-white/75 sm:text-base sm:leading-7">Keşif, yayın ve hesap yönetimi için tasarlanmış tek bir kurumsal platform.</p>
+        <p className="text-[11px] font-extrabold uppercase tracking-[.24em] text-[#ff8490] sm:text-xs">Varmısın Bu Oyuna?</p>
+        <h2 className="mt-4 max-w-[24rem] text-4xl font-black leading-[1.02] tracking-[-.055em] sm:text-5xl xl:text-6xl">Hesabınızla devam edin.</h2>
+        <p className="mt-4 max-w-sm text-sm font-medium leading-6 text-white/75 sm:text-base sm:leading-7">Oyun, program, üretkenlik ve daha fazlası. - BANPAN Web Mağazası dahildir.</p>
         <div className="mt-7 grid grid-cols-3 gap-2 sm:gap-3">
           {features.map(({ icon: Icon, title, copy }) => (
             <article key={title} className="rounded-2xl border border-white/15 bg-[#090d17]/65 p-3 backdrop-blur-md sm:p-4">
@@ -30,7 +30,7 @@ export function LoginShowcase() {
           ))}
         </div>
       </div>
-      <p className="relative z-10 mt-8 border-t border-white/20 pt-4 text-[10px] font-bold uppercase tracking-[.18em] text-white/55">BANPAN Inc · Güvenle keşfet, birlikte geliştir</p>
+      <p className="relative z-10 mt-8 border-t border-white/20 pt-4 text-[10px] font-bold uppercase tracking-[.18em] text-white/55">BANPAN Inc · Türkiye Hesabı</p>
     </aside>
   )
 }
