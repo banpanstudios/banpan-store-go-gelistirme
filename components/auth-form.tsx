@@ -13,7 +13,7 @@ export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-u
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!window.confirm(mode === 'sign-in' ? 'Bu mağazaya giriş yapmak istediğinizden emin misiniz? -BANPAN Dedender' : 'BANPAN mağazasında hesabınızı oluşturmak istediğinize emin misiniz?')) return
+    if (!window.confirm(mode === 'sign-in' ? 'Bu mağazaya giriş yapmak istediğinizden emin misiniz? -BANPAN Defender' : 'BANPAN mağazasında hesabınızı oluşturmak istediğinize emin misiniz?')) return
     setError('')
     setPending(true)
 
