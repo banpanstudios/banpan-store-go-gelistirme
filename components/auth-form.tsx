@@ -13,7 +13,7 @@ export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-u
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!window.confirm(mode === 'sign-in' ? 'BANPAN mağazasına giriş yapmak istediğinize emin misiniz?' : 'BANPAN mağazasında hesabınızı oluşturmak istediğinize emin misiniz?')) return
+    if (!window.confirm(mode === 'sign-in' ? 'Bu mağazaya giriş yapmak istediğinizden emin misiniz? -BANPAN Dedender' : 'BANPAN mağazasında hesabınızı oluşturmak istediğinize emin misiniz?')) return
     setError('')
     setPending(true)
 
@@ -28,8 +28,8 @@ export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-u
     setPending(false)
     if (result.error) {
       setError(mode === 'sign-in'
-        ? 'E-posta adresi veya parola geçersiz. Lütfen bilgilerinizi kontrol ederek yeniden deneyin.'
-        : 'Kayıt işlemi tamamlanamadı. Lütfen bilgilerinizi kontrol edip tekrar deneyin.')
+        ? 'Opss birşeyler hatalı lütfen hatalı işmeleri düzeltiniz.'
+        : 'Şuanda geçici sorun yaşıyoruz. Dilerseniz yeniden deneyebilir, bekleyerek deneyebilir veya info@banpansoftware.com adresine yazabilirsiniz.')
     } else if (mode === 'sign-in' && result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect) {
       router.push('/two-factor')
     } else {
