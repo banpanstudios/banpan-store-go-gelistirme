@@ -88,7 +88,7 @@ export async function approveCrexFont(fontId: string, formData: FormData) {
   const [font] = await db.select({ ownerId: crexFonts.ownerId }).from(crexFonts).where(and(eq(crexFonts.id, fontId), eq(crexFonts.status, 'pending'))).limit(1)
   if (!font) throw new Error('Bu yazı tipi artık incelemede değil.')
   await db.update(crexFonts).set({ status: 'approved' }).where(and(eq(crexFonts.id, fontId), eq(crexFonts.status, 'pending')))
-  await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: font.ownerId, senderId: 'storego-admin', kind: 'notice', title: 'Yazı tipin mağazada', body: 'Yazı tipi başvurun onaylandı ve Crex mağazasında yayına alındı.' })
+  await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: font.ownerId, senderId: 'storego-admin', kind: 'notice', title: 'Yazı tipiniz onaylanmıştır.', body: 'Yazı tipi başvurun onaylandı ve Crex mağazasında yayına alındı.' })
   revalidatePath('/admin')
   revalidatePath('/crex')
 }
