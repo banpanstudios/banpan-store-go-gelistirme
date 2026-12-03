@@ -30,6 +30,8 @@ export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-u
       setError(mode === 'sign-in'
         ? 'E-posta adresi veya parola geçersiz. Lütfen bilgilerinizi kontrol ederek yeniden deneyin.'
         : 'Kayıt işlemi tamamlanamadı. Lütfen bilgilerinizi kontrol edip tekrar deneyin.')
+    } else if (mode === 'sign-in' && result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect) {
+      router.push('/two-factor')
     } else {
       router.push(redirectTo)
       router.refresh()
