@@ -1,6 +1,6 @@
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { apps } from '@/lib/db/schema'
+import { adminSettings, apps } from '@/lib/db/schema'
 import { headers } from 'next/headers'
 import { desc, eq } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
@@ -12,7 +12,11 @@ export default async function PublishPage({ searchParams }: { searchParams: Prom
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) redirect('/sign-in')
   if (await isAccountRestricted(session.user.id)) redirect('/?restricted=1')
-  const ownedApps = await db.select({ id: apps.id, name: apps.name, description: apps.description, status: apps.status }).from(apps).where(eq(apps.userId, session.user.id)).orderBy(desc(apps.createdAt))
+  const [ownedApps, settingsRows] = await Promise.all([
+    db.select({ id: apps.id, name: apps.name, description: apps.description, status: apps.status }).from(apps).where(eq(apps.userId, session.user.id)).orderBy(desc(apps.createdAt)),
+    db.select({ allowAppSubmissions: adminSettings.allowAppSubmissions }).from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1),
+  ])
+  const allowSubmissions = settingsRows[0]?.allowAppSubmissions !== false
   const { appId } = await searchParams
 
   return (
@@ -23,7 +27,7 @@ export default async function PublishPage({ searchParams }: { searchParams: Prom
           <Link href="/" className="rounded-xl border border-[#dce3ed] px-4 py-2.5 text-sm font-semibold text-[#536178] hover:bg-[#f7f9fc]">Mağazaya dön</Link>
         </div>
       </header>
-      <PublishWorkspace apps={ownedApps} initialAppId={appId ?? ''} verified={Boolean(session.user.emailVerified)} userId={session.user.id} />
+      <PublishWorkspace apps={ownedApps} initialAppId={appId ?? ''} verified={Boolean(session.user.emailVerified)} userId={session.user.id} allowSubmissions={allowSubmissions} />
     </main>
   )
 }

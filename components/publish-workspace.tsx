@@ -12,7 +12,7 @@ const categories = ['Üretkenlik', 'Tasarım', 'İletişim', 'İş', 'Eğitim', 
 const fieldClass = 'h-12 w-full rounded-xl border border-[#dce3ed] bg-white px-4 text-sm outline-none transition placeholder:text-[#97a2b3] focus:border-[#1769e0] focus:ring-4 focus:ring-[#1769e0]/10'
 const areaClass = 'min-h-28 w-full rounded-xl border border-[#dce3ed] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-[#97a2b3] focus:border-[#1769e0] focus:ring-4 focus:ring-[#1769e0]/10'
 
-export function PublishWorkspace({ apps, initialAppId, verified, userId }: { apps: App[]; initialAppId: string; verified: boolean; userId: string }) {
+export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSubmissions }: { apps: App[]; initialAppId: string; verified: boolean; userId: string; allowSubmissions: boolean }) {
   const router = useRouter()
   const [selectedId, setSelectedId] = useState(initialAppId || apps.find((app) => app.status === 'draft')?.id || '')
   const [step, setStep] = useState<'add' | 'submit'>(initialAppId || apps.length ? 'submit' : 'add')
@@ -37,7 +37,12 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId }: { app
         if (value) appData.set(key, value)
       }
       appData.set('packageUrl', blob.url)
-      const createdId = await createApp(appData)
+      const result = await createApp(appData)
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      const createdId = result.id
       setSelectedId(createdId)
       setNotice('Paket yüklendi ve uygulaman taslaklara eklendi. Şimdi yayın başvurusunu tamamlayabilirsin.')
       router.refresh()
@@ -50,7 +55,11 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId }: { app
   async function sendApplication(formData: FormData) {
     setPending(true); setError('')
     try {
-      await submitPublishRequest(formData)
+      const result = await submitPublishRequest(formData)
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
       setNotice('Yayın başvurun alındı. Durumunu uygulamalarım alanından takip edebilirsin.')
       router.refresh()
     } catch (cause) {
@@ -66,10 +75,11 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId }: { app
         <h1 className="mt-4 max-w-3xl text-4xl font-black tracking-[-.055em] sm:text-5xl">Uygulamanı <span className="text-[#1769e0]">mağazaya taşı.</span></h1>
         <p className="mt-4 max-w-2xl text-base leading-7 text-[#66758b]">Uygulama bilgilerini ekle, paketini yükle ve inceleme için başvurunu gönder. Tüm adımlar artık tek bir sayfada.</p>
         {!verified && <div role="alert" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">Yayınlama için doğrulanmış bir hesap gerekir. E-posta adresini doğruladıktan sonra bu sayfadan devam edebilirsin.</div>}
+        {!allowSubmissions && <div role="status" className="mt-6 rounded-2xl border border-[#dce3ed] bg-[#eef2f7] p-4 text-sm leading-6 text-[#536178]">Yönetici yeni uygulama başvurularını geçici olarak duraklattı. Paket yükleme ve yayın başvurusu yeniden açılana kadar kullanılamıyor.</div>}
         <div className="mt-8 flex flex-wrap items-center gap-2 rounded-2xl border border-[#e3e9f1] bg-white p-2 sm:w-fit">
           <button type="button" onClick={() => setStep('add')} className={`rounded-xl px-4 py-2.5 text-sm font-bold ${step === 'add' ? 'bg-[#172033] text-white' : 'text-[#758196] hover:bg-[#f5f7fa]'}`}>01 <span className="ml-1">Uygulama bilgileri</span></button>
           <span className="px-1 text-[#c4ccd7]" aria-hidden="true">/</span>
-          <button type="button" onClick={() => apps.length && setStep('submit')} disabled={!apps.length} className={`rounded-xl px-4 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40 ${step === 'submit' ? 'bg-[#172033] text-white' : 'text-[#758196] hover:bg-[#f5f7fa]'}`}>02 <span className="ml-1">Yayın başvurusu</span></button>
+          <button type="button" onClick={() => apps.length && setStep('submit')} disabled={!apps.length || !allowSubmissions} className={`rounded-xl px-4 py-2.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40 ${step === 'submit' ? 'bg-[#172033] text-white' : 'text-[#758196] hover:bg-[#f5f7fa]'}`}>02 <span className="ml-1">Yayın başvurusu</span></button>
         </div>
         <div className="mt-5 rounded-[1.75rem] border border-[#e3e9f1] bg-white p-5 shadow-[0_18px_60px_-40px_rgba(23,32,51,.35)] sm:p-8">
           {step === 'add' ? <form onSubmit={(event) => { event.preventDefault(); void addApplication(new FormData(event.currentTarget)) }} className="grid gap-5">
@@ -82,7 +92,7 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId }: { app
               <label className="sm:col-span-2"><span className="mb-2 block text-sm font-semibold">Uygulama paketi</span><span className="flex cursor-pointer flex-col items-center rounded-2xl border border-dashed border-[#b8c8dd] bg-[#f7faff] px-5 py-8 text-center transition hover:border-[#1769e0]"><FileUp className="size-7 text-[#1769e0]" /><span className="mt-3 text-sm font-bold">APK, EXE veya ZIP dosyanı seç</span><span className="mt-1 text-xs text-[#7b8798]">Dosya boyutu en fazla 250 MB</span><input name="package" type="file" required accept=".apk,.exe,.zip,application/vnd.android.package-archive,application/octet-stream,application/zip" className="mt-4 max-w-full text-sm" /></span></label>
             </div>
             {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-            <button disabled={pending || !verified} className="h-12 rounded-xl bg-[#1769e0] px-5 font-bold text-white transition hover:bg-[#1258bd] disabled:cursor-not-allowed disabled:opacity-50">{pending ? uploadProgress === null ? 'Kaydediliyor…' : `Paket yükleniyor: %${uploadProgress}` : 'Uygulamayı ekle ve devam et'} <ArrowUpRight className="ml-2 inline size-4" /></button>
+            <button disabled={pending || !verified || !allowSubmissions} className="h-12 rounded-xl bg-[#1769e0] px-5 font-bold text-white transition hover:bg-[#1258bd] disabled:cursor-not-allowed disabled:opacity-50">{pending ? uploadProgress === null ? 'Kaydediliyor…' : `Paket yükleniyor: %${uploadProgress}` : 'Uygulamayı ekle ve devam et'} <ArrowUpRight className="ml-2 inline size-4" /></button>
           </form> : <form action={sendApplication} className="grid gap-5">
             <div><h2 className="text-xl font-bold">Yayın başvurusu</h2><p className="mt-1 text-sm text-[#718096]">Mağaza ekibinin değerlendirmesi için bilgileri tamamla.</p></div>
             <label className="grid gap-2 text-sm font-semibold">Başvurulacak uygulama<select name="appId" required value={selectedId} onChange={(event) => setSelectedId(event.target.value)} className={fieldClass}>{apps.map((app) => <option value={app.id} key={app.id}>{app.name} · {app.status === 'draft' ? 'Taslak' : app.status}</option>)}</select></label>
@@ -108,7 +118,7 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId }: { app
             </div>
             {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
             {notice && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
-            <button disabled={pending || !verified || !apps.length} className="h-12 rounded-xl bg-[#1769e0] px-5 font-bold text-white transition hover:bg-[#1258bd] disabled:cursor-not-allowed disabled:opacity-50">{pending ? 'Gönderiliyor…' : 'İncelemeye gönder'} <Check className="ml-2 inline size-4" /></button>
+            <button disabled={pending || !verified || !apps.length || !allowSubmissions} className="h-12 rounded-xl bg-[#1769e0] px-5 font-bold text-white transition hover:bg-[#1258bd] disabled:cursor-not-allowed disabled:opacity-50">{pending ? 'Gönderiliyor…' : 'İncelemeye gönder'} <Check className="ml-2 inline size-4" /></button>
           </form>}
           {notice && step === 'add' && <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
         </div>

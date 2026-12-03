@@ -1,5 +1,6 @@
 import { betterAuth } from 'better-auth'
 import { passkey } from '@better-auth/passkey'
+import { twoFactor } from 'better-auth/plugins'
 import { pool } from '@/lib/db'
 
 const baseURL = process.env.BETTER_AUTH_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : process.env.V0_RUNTIME_URL)
@@ -7,8 +8,9 @@ const baseURL = process.env.BETTER_AUTH_URL ?? (process.env.VERCEL_PROJECT_PRODU
 export const auth = betterAuth({
   database: pool,
   baseURL,
-  emailAndPassword: { enabled: true, autoSignIn: true },
-  plugins: [passkey()],
+  emailAndPassword: { enabled: true, autoSignIn: true, revokeSessionsOnPasswordReset: true },
+  appName: 'BANPAN Store Go',
+  plugins: [passkey(), twoFactor({ issuer: 'BANPAN Store Go' })],
   trustedOrigins: [
     ...(process.env.NODE_ENV === 'development' ? ['http://localhost:3000', ...[process.env.V0_RUNTIME_URL, process.env.V0_DEV_APP_URL, process.env.V0_BUILD_URL, process.env.V0_SANDBOX_URL].filter(Boolean) as string[]] : []),
     ...(process.env.NODE_ENV === 'production' ? [...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []), ...(process.env.VERCEL_PROJECT_PRODUCTION_URL ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`] : [])] : []),

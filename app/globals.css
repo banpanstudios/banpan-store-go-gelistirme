@@ -271,6 +271,18 @@
 .logo-seven, .logo-nine { background: rgb(244 114 182 / .22); }
 .logo-eight, .logo-ten { background: rgb(74 222 128 / .2); }
 
+@keyframes storefront-atmosphere {
+  0%, 100% { background-position: 0% 0%, 100% 100%, 0 0; }
+  50% { background-position: 8% 12%, 92% 88%, 0 0; }
+}
+
+.storefront-shell {
+  background-color: #0b0c10;
+  background-image: radial-gradient(ellipse at 12% 4%, rgb(28 104 143 / .16), transparent 34%), radial-gradient(ellipse at 92% 28%, rgb(128 37 55 / .13), transparent 32%);
+  background-size: 140% 140%, 140% 140%;
+  animation: storefront-atmosphere 18s ease-in-out infinite;
+}
+
 @keyframes page-enter {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }

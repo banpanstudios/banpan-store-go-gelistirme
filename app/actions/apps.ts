@@ -17,18 +17,20 @@ async function userId() {
   return session.user.id
 }
 
-async function assertAppSubmissionAllowed() {
+async function getAppSubmissionBlockReason() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) throw new Error('Oturum açmanız gerekiyor.')
   if (await isAccountRestricted(session.user.id)) throw new Error('Hesap askıya alınmış veya kapatılmış. İşlem yapılamıyor.')
   const [settings] = await db.select().from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1)
-  if (settings?.allowAppSubmissions === false) throw new Error('Yeni uygulama başvuruları şu anda yönetici tarafından duraklatıldı.')
-  if (settings?.requireVerifiedDevelopers !== false && !session.user.emailVerified) throw new Error('Uygulamalar yüklemek için BANPAN Store Go hesabınızın doğrulanması gereklidir.')
+  if (settings?.allowAppSubmissions === false) return 'Yeni uygulama başvuruları şu anda yönetici tarafından duraklatıldı.'
+  if (settings?.requireVerifiedDevelopers !== false && !session.user.emailVerified) return 'Uygulamalar yüklemek için BANPAN Store Go hesabınızın doğrulanması gereklidir.'
+  return null
 }
 
 export async function createApp(formData: FormData) {
   const ownerId = await userId()
-  await assertAppSubmissionAllowed()
+  const blockReason = await getAppSubmissionBlockReason()
+  if (blockReason) return { ok: false as const, error: blockReason }
   const name = String(formData.get('name') || '').trim()
   const description = String(formData.get('description') || '').trim()
   const category = String(formData.get('category') || 'Productivity')
@@ -50,7 +52,7 @@ export async function createApp(formData: FormData) {
   await db.insert(apps).values({ id, userId: ownerId, name, slug, category, description, icon: name.slice(0, 1).toUpperCase(), version, packageUrl })
   revalidatePath('/')
   revalidatePath('/publish')
-  return id
+  return { ok: true as const, id }
 }
 
 export async function deleteApp(appId: string) {
@@ -88,7 +90,8 @@ function validatePreviewUrl(value: string) {
 
 export async function submitPublishRequest(formData: FormData) {
   const ownerId = await userId()
-  await assertAppSubmissionAllowed()
+  const blockReason = await getAppSubmissionBlockReason()
+  if (blockReason) return { ok: false as const, error: blockReason }
   const appId = String(formData.get('appId'))
   const owned = await db.select({ id: apps.id, status: apps.status }).from(apps).where(and(eq(apps.id, appId), eq(apps.userId, ownerId))).limit(1)
   if (!owned[0] || !['draft', 'rejected'].includes(owned[0].status)) throw new Error('Bu uygulama için yayın başvurusu gönderilemiyor.')
@@ -118,4 +121,5 @@ export async function submitPublishRequest(formData: FormData) {
   await db.insert(publishRequests).values({ id: crypto.randomUUID(), appId, userId: ownerId, answers })
   await db.update(apps).set({ status: 'pending_review', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
   revalidatePath('/')
+  return { ok: true as const }
 }
