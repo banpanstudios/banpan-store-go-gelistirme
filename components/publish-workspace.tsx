@@ -48,7 +48,7 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSu
       router.refresh()
       setStep('submit')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Uygulama eklenemedi. Bilgileri kontrol edip tekrar dene.')
+      setError(cause instanceof Error ? cause.message : 'Yüklediğiniz paket Mağazamız tarafınca desteklenmiyor veya sunucu sorunu var. Lütfen service.banpasnoftware.com adresinden kontrol edin. Kontrol etmek için oturum açın.')
     } finally { setPending(false); setUploadProgress(null) }
   }
 
