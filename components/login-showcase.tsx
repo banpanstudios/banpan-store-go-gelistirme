@@ -11,7 +11,7 @@ export function LoginShowcase() {
   return (
     <aside
       aria-label="BANPAN Store Go özellikleri"
-      className="relative isolate flex min-h-[360px] flex-col justify-between overflow-hidden bg-[#080d19] bg-cover bg-[center_34%] px-7 py-8 text-white sm:min-h-[470px] sm:px-11 sm:py-10 lg:sticky lg:top-0 lg:h-screen lg:min-h-[700px] lg:px-14 lg:py-12"
+      className="login-showcase relative isolate flex min-h-[360px] flex-col justify-between overflow-hidden bg-[#080d19] bg-cover bg-[center_34%] px-7 py-8 text-white sm:min-h-[470px] sm:px-11 sm:py-10 lg:sticky lg:top-0 lg:h-screen lg:min-h-[700px] lg:px-14 lg:py-12"
       style={{ backgroundImage: "linear-gradient(180deg, rgb(4 8 17 / .48) 0%, rgb(4 8 17 / .12) 43%, rgb(4 8 17 / .9) 100%), url('/banpan-auth-hero.png')", backgroundPosition: 'left center' }}
     >
       <div className="pointer-events-none absolute -right-28 -top-28 size-80 rounded-full border-[48px] border-[#ed3447]/30" aria-hidden="true" />
