@@ -343,6 +343,30 @@
   animation: crex-card-shine 7s ease-in-out infinite;
 }
 
+@keyframes crex-pay-rainbow-drift {
+  0%, 100% { background-position: 0% 50%, 100% 50%; }
+  50% { background-position: 100% 50%, 0% 50%; }
+}
+
+.crex-pay-rainbow > :not([aria-hidden="true"]) {
+  position: relative;
+  z-index: 1;
+}
+
+.crex-pay-rainbow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image:
+    linear-gradient(115deg, rgb(30 109 255 / .18), transparent 48%, rgb(238 48 74 / .2)),
+    linear-gradient(245deg, rgb(33 189 111 / .17), transparent 52%, rgb(30 109 255 / .16));
+  background-size: 220% 220%, 220% 220%;
+  animation: crex-pay-rainbow-drift 18s ease-in-out infinite;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
 [data-animations-enabled="false"] *, [data-animations-enabled="false"] *::before, [data-animations-enabled="false"] *::after {
   animation: none !important;
   transition: none !important;
@@ -372,7 +396,7 @@
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
   }
-  .perspective-title::after, .three-d-title, .three-d-subtitle, .logo-stream, .floating-logo, .showcase-slide, .showcase-orb, .login-showcase::before {
+  .perspective-title::after, .three-d-title, .three-d-subtitle, .logo-stream, .floating-logo, .showcase-slide, .showcase-orb, .login-showcase::before, .crex-pay-rainbow::before {
     animation: none !important;
   }
 }
