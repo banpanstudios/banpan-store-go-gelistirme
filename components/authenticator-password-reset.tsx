@@ -27,7 +27,7 @@ export function AuthenticatorPasswordReset() {
       })
       const result = await response.json() as { token?: string; error?: string }
       if (!response.ok || !result.token) {
-        setError(result.error ?? 'Doğrulama başarısız oldu. E-posta ve kodunu kontrol et.')
+        setError(result.error ?? 'Bu doğrulama başarısız oldu. Tekrar deneyin.')
         return
       }
       setToken(result.token)
@@ -54,7 +54,7 @@ export function AuthenticatorPasswordReset() {
         body: JSON.stringify({ token, newPassword: password }),
       })
       if (!response.ok) {
-        setError('Parola değiştirilemedi. Sıfırlama kodunun süresi dolmuş olabilir; yeniden doğrulama yap.')
+        setError('BANPAN Güvenlik kodunuzun süresi dolmuştur. Yeni kod ile şifrenizi sıfırlayın.')
         return
       }
       setToken('')
