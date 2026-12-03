@@ -51,7 +51,7 @@ export async function updateDeveloperProfile(formData: FormData) {
   const bio = String(formData.get('bio') ?? '').trim()
   const rawWebsite = String(formData.get('website') ?? '').trim()
   if (displayName.length < 2 || displayName.length > 80) throw new Error('Geliştirici adı 2 ile 80 karakter arasında olmalı.')
-  if (bio.length > 500) throw new Error('Tanıtım metni en fazla 500 karakter olabilir.')
+  if (bio.length > 1000) throw new Error('Bu metin maxsimum 1000 karaktere izin verilir. (Türkçe karakterler harfler ve sayıları kullanın. *isteğe bağlı)')
   let website: string | null = null
   if (rawWebsite) {
     try {
