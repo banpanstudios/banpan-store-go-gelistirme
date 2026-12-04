@@ -23,7 +23,13 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSu
   const selected = apps.find((app) => app.id === selectedId)
 
   async function addApplication(formData: FormData) {
-    setPending(true); setError(''); setUploadProgress(0)
+    setError('')
+    const version = String(formData.get('version') ?? '').trim()
+    if (!/^\d+\.\d+\.\d+([-.][a-zA-Z0-9.-]+)?$/.test(version)) {
+      setError('Sürüm biçimi geçersiz. Örnek: 1.2.3')
+      return
+    }
+    setPending(true); setUploadProgress(0)
     try {
       const file = formData.get('package')
       if (!(file instanceof File) || file.size === 0) throw new Error('Yüklenecek uygulama paketini seç.')
@@ -90,7 +96,7 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSu
             <div><h2 className="text-xl font-bold">Uygulama detayları</h2><p className="mt-1 text-sm text-[#718096]">Temel bilgileri ve indirilebilir paket dosyanı ekle.</p></div>
             <div className="grid gap-5 sm:grid-cols-2">
               <label className="grid gap-2 text-sm font-semibold">Uygulama adı<input className={fieldClass} name="name" required minLength={2} placeholder="Örn. Odak Ajandası" /></label>
-              <label className="grid gap-2 text-sm font-semibold">Sürüm<input className={fieldClass} name="version" required defaultValue="1.0.0" placeholder="1.0.0" /></label>
+              <label className="grid gap-2 text-sm font-semibold">Sürüm<input className={fieldClass} name="version" required pattern="\d+\.\d+\.\d+([-.][A-Za-z0-9.-]+)?" title="Sürümü 1.2.3 biçiminde gir. Örnek: 1.0.0" defaultValue="1.0.0" placeholder="1.0.0" /><span className="text-xs font-normal text-[#718096]">Örnek: 1.0.0</span></label>
               <label className="grid gap-2 text-sm font-semibold sm:col-span-2">Kategori<select className={fieldClass} name="category">{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
               <label className="grid gap-2 text-sm font-semibold sm:col-span-2">Kısa açıklama<textarea className={areaClass} name="description" required minLength={10} placeholder="Uygulaman ne işe yarıyor? En az 10 karakter." /></label>
               <label className="sm:col-span-2"><span className="mb-2 block text-sm font-semibold">Uygulama paketi</span><span className="flex cursor-pointer flex-col items-center rounded-2xl border border-dashed border-[#b8c8dd] bg-[#f7faff] px-5 py-8 text-center transition hover:border-[#1769e0]"><FileUp className="size-7 text-[#1769e0]" /><span className="mt-3 text-sm font-bold">APK, EXE veya ZIP dosyanı seç</span><span className="mt-1 text-xs text-[#7b8798]">Dosya boyutu en fazla 250 MB</span><input name="package" type="file" required accept=".apk,.exe,.zip,application/vnd.android.package-archive,application/octet-stream,application/zip" className="mt-4 max-w-full text-sm" /></span></label>
