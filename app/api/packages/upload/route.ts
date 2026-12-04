@@ -61,7 +61,14 @@ export async function POST(request: Request) {
     })
 
     return NextResponse.json(response)
-  } catch {
-    return NextResponse.json({ error: 'Paket yükleme isteği doğrulanamadı. Dosya türünü ve boyutunu kontrol et.' }, { status: 400 })
+  } catch (cause) {
+    const causeStatus = typeof cause === 'object' && cause !== null
+      ? Number('statusCode' in cause ? cause.statusCode : 'status' in cause ? cause.status : 0)
+      : 0
+    const statusCode = causeStatus || (cause instanceof Error && /\b401\b|unauthorized/i.test(cause.message) ? 401 : 0)
+    if (statusCode === 401) {
+      return NextResponse.json({ error: 'Paket depolama yetkilendirmesi başarısız oldu. Oturumunu yenileyip tekrar dene.' }, { status: 401 })
+    }
+    return NextResponse.json({ error: 'Paket yükleme isteği doğrulanamadı. APK, EXE veya ZIP biçimini ve 250 MB sınırını kontrol et.' }, { status: 400 })
   }
 }

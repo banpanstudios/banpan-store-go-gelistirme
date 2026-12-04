@@ -54,19 +54,21 @@ export async function buyAppWithCrex(appId: string) {
   })
 }
 
-export async function buyFontWithCrex(fontId: string) {
+export async function buyCrexProduct(productId: string) {
   const userId = await requireUser()
   const result = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`)
-    const [font] = await tx.select({ id: crexFonts.id, ownerId: crexFonts.ownerId, price: crexFonts.price }).from(crexFonts).where(and(eq(crexFonts.id, fontId), eq(crexFonts.status, 'approved'))).limit(1)
-    if (!font) throw new Error('Yazı tipi mağazada bulunamadı.')
-    if (font.ownerId === userId) throw new Error('Kendi yazı tipini satın alamazsın.')
-    const [owned] = await tx.select({ id: crexEntitlements.id }).from(crexEntitlements).where(and(eq(crexEntitlements.userId, userId), eq(crexEntitlements.itemType, 'font'), eq(crexEntitlements.itemId, fontId))).limit(1)
-    if (owned) throw new Error('Bu yazı tipi zaten hesabında mevcut.')
+    const [product] = await tx.select({ id: crexFonts.id, ownerId: crexFonts.ownerId, price: crexFonts.price, productType: crexFonts.productType }).from(crexFonts).where(and(eq(crexFonts.id, productId), eq(crexFonts.status, 'approved'))).limit(1)
+    if (!product) throw new Error('Ürün mağazada bulunamadı.')
+    if (product.ownerId === userId) throw new Error('Kendi ürününü satın alamazsın.')
+    const [owned] = await tx.select({ id: crexEntitlements.id }).from(crexEntitlements).where(and(eq(crexEntitlements.userId, userId), eq(crexEntitlements.itemType, product.productType), eq(crexEntitlements.itemId, productId))).limit(1)
+    if (owned) throw new Error('Bu ürün zaten hesabında mevcut.')
     const [wallet] = await tx.select({ balance: sql<number>`coalesce(sum(${crexLedger.amount}), 0)::int` }).from(crexLedger).where(eq(crexLedger.userId, userId))
-    if (Number(wallet?.balance ?? 0) < font.price) throw new Error('Yeterli Crex bakiyen yok.')
-    await tx.insert(crexEntitlements).values({ id: crypto.randomUUID(), userId, itemType: 'font', itemId: fontId })
-    await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: -font.price, reason: 'font_purchase', referenceId: fontId })
+    if (Number(wallet?.balance ?? 0) < product.price) throw new Error('Yeterli Crex bakiyen yok.')
+    const entitlementId = crypto.randomUUID()
+    await tx.insert(crexEntitlements).values({ id: entitlementId, userId, itemType: product.productType, itemId: productId })
+    await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: -product.price, reason: `${product.productType}_purchase`, referenceId: entitlementId })
+    await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId: product.ownerId, amount: product.price, reason: 'product_sale', referenceId: entitlementId })
     const [updatedWallet] = await tx.select({ balance: sql<number>`coalesce(sum(${crexLedger.amount}), 0)::int` }).from(crexLedger).where(eq(crexLedger.userId, userId))
     return { balance: Number(updatedWallet?.balance ?? 0) }
   })
@@ -74,17 +76,36 @@ export async function buyFontWithCrex(fontId: string) {
   return result
 }
 
-export async function submitCrexFont(formData: FormData) {
+function safeOwnerSegment(value: string) {
+  return value.replace(/[^a-zA-Z0-9_-]/g, '')
+}
+
+function validateBlobUrl(value: string, expectedPrefix: string, extensionPattern: RegExp) {
+  let parsed: URL
+  try { parsed = new URL(value) } catch { throw new Error('Dosya adresi geçersiz.') }
+  if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.public.blob.vercel-storage.com') || !parsed.pathname.startsWith(expectedPrefix) || !extensionPattern.test(parsed.pathname)) {
+    throw new Error('Dosya bu hesaba ait değil veya dosya biçimi desteklenmiyor.')
+  }
+  return parsed.href
+}
+
+export async function submitCrexProduct(formData: FormData) {
   const ownerId = await requireUser()
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user?.emailVerified) throw new Error('Ürün göndermek için doğrulanmış e-posta hesabı gerekiyor.')
+  const productType = String(formData.get('productType') ?? '')
   const name = String(formData.get('name') ?? '').trim()
   const description = String(formData.get('description') ?? '').trim()
   const fileUrl = String(formData.get('fileUrl') ?? '').trim()
+  const previewInput = String(formData.get('previewUrl') ?? '').trim()
   const price = Number(formData.get('price'))
-  if (name.length < 2 || name.length > 80 || description.length < 10 || description.length > 1000 || !Number.isSafeInteger(price) || price < 1 || price > 100000) throw new Error('Yazı tipi bilgileri geçersiz.')
-  let parsed: URL
-  try { parsed = new URL(fileUrl) } catch { throw new Error('Yazı tipi dosyası için geçerli bir HTTPS adresi gir.') }
-  if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.public.blob.vercel-storage.com') || !parsed.pathname.startsWith(`/fonts/${ownerId}/`) || !/\.(otf|ttf|woff2?)$/i.test(parsed.pathname)) throw new Error('Yazı tipi dosyası bu hesaba ait değil veya desteklenmeyen biçimde.')
-  await db.insert(crexFonts).values({ id: crypto.randomUUID(), ownerId, name, description, fileUrl, price, status: 'pending' })
+  if (productType !== 'font' && productType !== 'image') throw new Error('Ürün türü geçersiz.')
+  if (name.length < 2 || name.length > 80 || description.length < 10 || description.length > 1000 || !Number.isSafeInteger(price) || price < 1 || price > 100000) throw new Error('Ürün bilgileri geçersiz.')
+  const ownerSegment = safeOwnerSegment(ownerId)
+  const extensionPattern = productType === 'font' ? /\.(otf|ttf|woff2?)$/i : /\.(jpe?g|png|webp)$/i
+  const safeFileUrl = validateBlobUrl(fileUrl, `/crex/${ownerSegment}/${productType}/`, extensionPattern)
+  const previewUrl = previewInput ? validateBlobUrl(previewInput, `/crex/${ownerSegment}/preview/`, /\.(jpe?g|png|webp)$/i) : null
+  await db.insert(crexFonts).values({ id: crypto.randomUUID(), ownerId, name, description, fileUrl: safeFileUrl, productType, previewUrl, price, status: 'pending' })
   revalidatePath('/crex')
   revalidatePath('/admin')
 }
