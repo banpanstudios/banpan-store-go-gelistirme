@@ -37,7 +37,7 @@ export async function createApp(formData: FormData) {
   const version = String(formData.get('version') || '1.0.0').trim()
   const packageUrl = String(formData.get('packageUrl') || '')
   if (name.length < 2 || name.length > 80 || description.length < 10 || description.length > 2000) throw new Error('Uygulama adı veya açıklaması geçersiz.')
-  if (!/^\d+\.\d+\.\d+([-.][a-zA-Z0-9.-]+)?$/.test(version)) throw new Error('Sürümü 1.2.3 biçiminde gir.')
+  if (!/^\d+\.\d+\.\d+([-.][a-zA-Z0-9.-]+)?$/.test(version)) return { ok: false as const, error: 'Sürümü 1.2.3 biçiminde gir.' }
   let parsedPackageUrl: URL
   try {
     parsedPackageUrl = new URL(packageUrl)
