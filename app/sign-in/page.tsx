@@ -13,7 +13,7 @@ export default async function SignIn() {
     <main className="min-h-screen bg-[#f7f7f5] text-[#17191d] lg:grid lg:min-h-screen lg:grid-cols-[1.08fr_.92fr]">
       <LoginShowcase />
       <section className="relative flex min-h-screen flex-col justify-center px-6 py-10 sm:px-12 lg:px-14 xl:px-20">
-        <Link href="/" className="absolute left-6 top-6 sm:left-12 sm:top-8 lg:left-14 xl:left-20" aria-label="BANPAN Store Go ana sayfa"><BanpanWordmark />BANPAN Hesabı</Link>
+        <Link href="/" className="absolute left-6 top-6 sm:left-12 sm:top-8 lg:left-14 xl:left-20" aria-label="BANPAN Store Go ana sayfa"><BanpanWordmark />accounts.banpansoftware.com</Link>
         <div className="mx-auto w-full max-w-md pt-16">
           <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#f1d4d7] bg-white px-3 py-1.5 text-[10px] font-extrabold tracking-[.16em] text-[#c52b3a]"><span className="size-1.5 rounded-full bg-[#ed3447]" /> BANPAN Hesaplar Merkezi</p>
           <h1 className="text-4xl font-black tracking-[-.055em] text-[#111319] sm:text-5xl">Tekrar hoş geldiniz.</h1>
