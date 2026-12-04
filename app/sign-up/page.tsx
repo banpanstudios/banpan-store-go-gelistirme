@@ -16,8 +16,8 @@ export default async function SignUp() {
         <Link href="/" className="absolute left-6 top-6 sm:left-12 sm:top-8 lg:left-14 xl:left-20" aria-label="BANPAN Store Go ana sayfa"><BanpanWordmark /></Link>
         <div className="mx-auto w-full max-w-md pt-16">
           <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#f1d4d7] bg-white px-3 py-1.5 text-[10px] font-extrabold tracking-[.16em] text-[#c52b3a]"><span className="size-1.5 rounded-full bg-[#ed3447]" /> BANPAN HESABI</p>
-          <h1 className="text-4xl font-black tracking-[-.055em] text-[#111319] sm:text-5xl">Hesabını oluştur.</h1>
-          <p className="mt-3 text-sm font-medium leading-6 text-[#686c74]">BANPAN Store Go&apos;ya katıl, oyun dünyanı tek yerden yönet.</p>
+          <h1 className="text-4xl font-black tracking-[-.055em] text-[#111319] sm:text-5xl">Yeni bir BANPAN hesabı açın.</h1>
+          <p className="mt-3 text-sm font-medium leading-6 text-[#686c74]">BANPAN Store Go&apos;Dilediğinizi gerçekleştiren yer.</p>
           <div className="mt-7 rounded-[1.75rem] border border-[#e5e4e1] bg-white p-6 shadow-[0_24px_70px_-45px_rgba(23,25,29,.32)] sm:p-8">
             <AuthForm mode="sign-up" />
             <p className="mt-6 text-center text-sm font-medium text-[#686c74]">Zaten hesabın var mı? <Link href="/sign-in" className="font-extrabold text-[#d52d3e] underline underline-offset-4">Giriş yap</Link></p>
