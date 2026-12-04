@@ -19,7 +19,7 @@ export default async function SignIn() {
           <h1 className="text-4xl font-black tracking-[-.055em] text-[#111319] sm:text-5xl">Tekrar hoş geldiniz.</h1>
           <p className="mt-3 text-sm font-medium leading-6 text-[#686c74]">BANPAN Hesabınızla giriş yapın.</p>
           <div className="mt-7 rounded-[1.75rem] border border-[#e5e4e1] bg-white p-6 shadow-[0_24px_70px_-45px_rgba(23,25,29,.32)] sm:p-8">
-            <div className="mb-6"><h2 className="text-lg font-extrabold tracking-tight text-[#17191d]">Hesap bilgileri</h2><p className="mt-1 text-sm font-medium text-[#777b83]">E-posta adresin ve parolanla devam et.</p></div>
+            <div className="mb-6"><h2 className="text-lg font-extrabold tracking-tight text-[#17191d]">Hesab bilgilerinizi giriniz. Gmail kabul edilmemektedir. Lütfen yeni hesap oluşturun ve @sts.com veya @banpansoftware.com adında açın. (Ücretsiz)</h2><p className="mt-1 text-sm font-medium text-[#777b83]">E-posta adresin ve parolanla devam et.</p></div>
             <AuthForm mode="sign-in" />
             <p className="mt-4 text-center text-sm font-semibold"><Link href="/forgot-password" className="text-[#c52b3a] underline underline-offset-4">Parolamı unuttum</Link></p>
             <p className="mt-6 text-center text-sm font-medium text-[#686c74]">Hesabın yok mu? <Link href="/sign-up" className="font-extrabold text-[#d52d3e] underline underline-offset-4">Kayıt oluştur</Link></p>
