@@ -88,7 +88,7 @@ export async function approveCrexFont(fontId: string, formData: FormData) {
   const [font] = await db.select({ ownerId: crexFonts.ownerId }).from(crexFonts).where(and(eq(crexFonts.id, fontId), eq(crexFonts.status, 'pending'))).limit(1)
   if (!font) throw new Error('Bu yazı tipi artık incelemede değil.')
   await db.update(crexFonts).set({ status: 'approved' }).where(and(eq(crexFonts.id, fontId), eq(crexFonts.status, 'pending')))
-  await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: font.ownerId, senderId: 'storego-admin', kind: 'notice', title: 'Yazı tipiniz onaylanmıştır.', body: 'Yazı tipi başvurun onaylandı ve Crex mağazasında yayına alındı.' })
+  await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: font.ownerId, senderId: 'storego-admin', kind: 'notice', title: 'Crex ürünün onaylandı.', body: 'Ürün başvurun onaylandı ve Crex mağazasında yayına alındı.' })
   revalidatePath('/admin')
   revalidatePath('/crex')
 }
@@ -274,7 +274,7 @@ export async function getAdminData() {
   const [publishedApps, managedApps, pendingFonts] = await Promise.all([
     db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt }).from(apps).where(eq(apps.status, 'published')),
     db.select({ id: apps.id, name: apps.name, slug: apps.slug, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, createdAt: apps.createdAt, category: apps.category, version: apps.version, storeHiddenUntil: apps.storeHiddenUntil, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).orderBy(desc(apps.createdAt)),
-    db.select({ id: crexFonts.id, ownerId: crexFonts.ownerId, name: crexFonts.name, description: crexFonts.description, fileUrl: crexFonts.fileUrl, price: crexFonts.price, ownerName: user.name, ownerEmail: user.email }).from(crexFonts).leftJoin(user, eq(user.id, crexFonts.ownerId)).where(eq(crexFonts.status, 'pending')),
+    db.select({ id: crexFonts.id, ownerId: crexFonts.ownerId, name: crexFonts.name, description: crexFonts.description, fileUrl: crexFonts.fileUrl, previewUrl: crexFonts.previewUrl, productType: crexFonts.productType, price: crexFonts.price, ownerName: user.name, ownerEmail: user.email }).from(crexFonts).leftJoin(user, eq(user.id, crexFonts.ownerId)).where(eq(crexFonts.status, 'pending')),
   ])
   return { users, pendingApps, publishedApps, managedApps, pendingFonts, settings }
 }

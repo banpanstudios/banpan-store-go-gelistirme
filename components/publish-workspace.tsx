@@ -48,7 +48,8 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSu
       router.refresh()
       setStep('submit')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Yüklediğiniz paket Mağazamız tarafınca desteklenmiyor veya sunucu sorunu var. Lütfen service.banpasnoftware.com adresinden kontrol edin. Kontrol etmek için oturum açın.')
+      const message = cause instanceof Error ? cause.message : ''
+      setError(/401|unauthorized|unauthenticated/i.test(message) ? 'Oturum doğrulanamadı (401). Yeniden giriş yapıp paketi tekrar yükle.' : message || 'Paket yüklenemedi. APK, EXE veya ZIP dosyası seçtiğini ve oturumunun açık olduğunu kontrol et.')
     } finally { setPending(false); setUploadProgress(null) }
   }
 
@@ -63,7 +64,10 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSu
       setNotice('Yayın başvurun alındı. Durumunu uygulamalarım alanından takip edebilirsin.')
       router.refresh()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Başvuru gönderilemedi. Tekrar deneyebilirsin.')
+      const message = cause instanceof Error ? cause.message : ''
+      setError(/401|unauthorized|unauthenticated/i.test(message)
+        ? 'Paket yükleme oturumu doğrulanamadı (401). Hesabından çıkıp yeniden giriş yap, ardından tekrar dene.'
+        : message || 'Paket yükleme başarısız oldu. Dosya biçimini ve boyutunu kontrol edip tekrar dene.')
     } finally { setPending(false) }
   }
 
