@@ -10,7 +10,7 @@ function SecurityPassword() {
 
 export function AdminConsole({ data }: { data: AdminData }) {
   const { users, pendingApps, publishedApps, managedApps, pendingFonts, settings } = data
-  return <main className="min-h-screen bg-slate-50 px-5 py-8 text-slate-950 sm:px-8"><div className="mx-auto max-w-7xl"><header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6"><div><p className="text-sm font-bold uppercase tracking-[.16em] text-blue-700">BANPAN Store Go · Yönetim</p><h1 className="mt-2 text-4xl font-black tracking-tight">Yönetim merkezi</h1><p className="mt-2 text-sm text-slate-600">Hesaplar, yayın incelemeleri ve mağaza bildirimleri.</p></div><form action={adminLogout}><button className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold">Çıkış yap</button></form></header>
+  return <main className="admin-console min-h-screen px-5 py-8 text-slate-100 sm:px-8"><div className="mx-auto max-w-7xl"><header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6"><div><p className="text-sm font-bold uppercase tracking-[.16em] text-blue-700">BANPAN Store Go · Yönetim</p><h1 className="mt-2 text-4xl font-black tracking-tight">Yönetim merkezi</h1><p className="mt-2 text-sm text-slate-600">Hesaplar, yayın incelemeleri ve mağaza bildirimleri.</p></div><form action={adminLogout}><button className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold">Çıkış yap</button></form></header>
 
     <div className="mt-7 grid gap-4 sm:grid-cols-3"><Stat label="Toplam hesap" value={users.length} /><Stat label="İnceleme bekleyen" value={pendingApps.length} /><Stat label="Mağazada" value={publishedApps.length} /></div>
 
