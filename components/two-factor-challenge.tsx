@@ -4,7 +4,7 @@ import { authClient } from '@/lib/auth-client'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-export function TwoFactorChallenge() {
+export function TwoFactorChallenge({ returnTo = '/' }: { returnTo?: string }) {
   const router = useRouter()
   const [code, setCode] = useState('')
   const [useBackupCode, setUseBackupCode] = useState(false)
@@ -21,7 +21,7 @@ export function TwoFactorChallenge() {
         : await authClient.twoFactor.verifyTotp({ code: code.replace(/\s/g, '') })
       if (result.error) setError('Kod geçersiz veya süresi dolmuş. Yeniden deneyin.')
       else {
-        router.replace('/')
+        router.replace(returnTo)
         router.refresh()
       }
     } catch {

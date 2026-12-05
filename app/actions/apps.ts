@@ -9,11 +9,13 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { del } from '@vercel/blob'
 import { isAccountRestricted } from '@/lib/account-access'
+import { randomInt } from 'node:crypto'
 
 async function userId() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) redirect('/sign-in')
   if (await isAccountRestricted(session.user.id)) throw new Error('Hesap askıya alınmış veya kapatılmış. İşlem yapılamıyor.')
+  if (!session.user.twoFactorEnabled) redirect('/two-factor/setup')
   return session.user.id
 }
 
@@ -21,6 +23,7 @@ async function getAppSubmissionBlockReason() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) throw new Error('Oturum açmanız gerekiyor.')
   if (await isAccountRestricted(session.user.id)) throw new Error('Hesap askıya alınmış veya kapatılmış. İşlem yapılamıyor.')
+  if (!session.user.twoFactorEnabled) return 'Uygulama yayımlamadan önce zorunlu iki adımlı doğrulamayı etkinleştir.'
   const [settings] = await db.select().from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1)
   if (settings?.allowAppSubmissions === false) return 'Yeni uygulama başvuruları şu anda yönetici tarafından duraklatıldı.'
   if (settings?.requireVerifiedDevelopers !== false && !session.user.emailVerified) return 'Uygulamalar yüklemek için BANPAN Store Go hesabınızın doğrulanması gereklidir.'
@@ -98,7 +101,9 @@ export async function submitPublishRequest(formData: FormData) {
   const pricing = String(formData.get('pricing') || 'Ücretsiz')
   const crexPrice = Number(formData.get('crexPrice') || 0)
   if (!['Ücretsiz', 'Ücretli'].includes(pricing) || !Number.isSafeInteger(crexPrice) || (pricing === 'Ücretli' && (crexPrice < 1 || crexPrice > 100000))) throw new Error('Uygulama fiyatı geçersiz.')
+  const submissionId = randomInt(10_000_000_000, 100_000_000_000).toString()
   const answers = {
+    submissionId,
     content: String(formData.get('content') || ''),
     privacy: String(formData.get('privacy') || ''),
     permissions: String(formData.get('permissions') || ''),
@@ -121,5 +126,5 @@ export async function submitPublishRequest(formData: FormData) {
   await db.insert(publishRequests).values({ id: crypto.randomUUID(), appId, userId: ownerId, answers })
   await db.update(apps).set({ status: 'pending_review', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
   revalidatePath('/')
-  return { ok: true as const }
+  return { ok: true as const, submissionId }
 }

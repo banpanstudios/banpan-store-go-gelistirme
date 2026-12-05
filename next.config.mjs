@@ -9,6 +9,9 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  outputFileTracingIncludes: {
+    '/community/**': ['./.v0-cms/events/**/*.md', './.v0-cms/polls/**/*.md'],
+  },
   async headers() {
     return [{
       source: '/:path*',

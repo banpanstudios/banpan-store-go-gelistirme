@@ -1,6 +1,6 @@
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { adminSettings, apps, crexEntitlements, crexLedger, crexPurchases, publishRequests } from '@/lib/db/schema'
+import { adminSettings, appDownloadEvents, apps, crexEntitlements, crexLedger, crexPurchases, publishRequests } from '@/lib/db/schema'
 import { isAccountRestricted } from '@/lib/account-access'
 import { and, eq, isNull, lte, or } from 'drizzle-orm'
 import { headers } from 'next/headers'
@@ -57,6 +57,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   }
 
   await db.transaction(async (tx) => {
+    await tx.insert(appDownloadEvents).values({ id: crypto.randomUUID(), appId: id, userId: session.user.id })
     const [inserted] = await tx
       .insert(crexEntitlements)
       .values({ id: crypto.randomUUID(), userId: session.user.id, itemType: 'download', itemId: id })

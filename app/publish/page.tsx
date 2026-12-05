@@ -12,6 +12,7 @@ export default async function PublishPage({ searchParams }: { searchParams: Prom
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) redirect('/sign-in')
   if (await isAccountRestricted(session.user.id)) redirect('/?restricted=1')
+  if (!session.user.twoFactorEnabled) redirect('/two-factor/setup?next=%2Fpublish')
   const [ownedApps, settingsRows] = await Promise.all([
     db.select({ id: apps.id, name: apps.name, description: apps.description, status: apps.status }).from(apps).where(eq(apps.userId, session.user.id)).orderBy(desc(apps.createdAt)),
     db.select({ allowAppSubmissions: adminSettings.allowAppSubmissions }).from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1),

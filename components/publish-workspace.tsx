@@ -67,7 +67,7 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSu
         setError(result.error)
         return
       }
-      setNotice('Yayın başvurun alındı. Durumunu uygulamalarım alanından takip edebilirsin.')
+      setNotice(`Yayın başvurun alındı. Başvuru kimliğin: ${result.submissionId}. Bu kimliği destek görüşmelerinde kullan.`)
       router.refresh()
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : ''
