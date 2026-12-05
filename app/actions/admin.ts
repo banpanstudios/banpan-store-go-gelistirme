@@ -3,8 +3,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { db } from '@/lib/db'
-import { adminSettings, apps, crexFonts, publishRequests, storeNotifications, user } from '@/lib/db/schema'
-import { and, desc, eq } from 'drizzle-orm'
+import { adminSettings, apps, crexFonts, publishRequests, storeAccountModerationEvents, storeNotifications, user } from '@/lib/db/schema'
+import { and, desc, eq, or } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { verifyAdminChallenge } from '@/lib/admin-captcha'
@@ -191,10 +191,23 @@ export async function updateAccountModeration(formData: FormData) {
   await requireAdminPassword(formData)
   const userId = String(formData.get('userId') ?? '')
   const status = String(formData.get('status') ?? '')
-  const reason = String(formData.get('reason') ?? '').trim().slice(0, 240)
+  const submittedReason = String(formData.get('reason') ?? '').trim().slice(0, 240)
   if (!userId || !['active', 'suspended', 'closed'].includes(status)) throw new Error('Hesap durumu geçersiz.')
-  await db.update(user).set({ isSuspended: status === 'suspended', isClosed: status === 'closed', banned: status !== 'active', banReason: status === 'suspended' ? (reason || 'Yönetici tarafından askıya alındı') : null, updatedAt: new Date() }).where(eq(user.id, userId))
+  const [account] = await db.select({ id: user.id, isSuspended: user.isSuspended, isClosed: user.isClosed }).from(user).where(eq(user.id, userId)).limit(1)
+  if (!account) throw new Error('Hesap bulunamadı.')
+  const previousStatus = account.isClosed ? 'closed' : account.isSuspended ? 'suspended' : 'active'
+  const reason = status === 'active'
+    ? submittedReason || 'Yönetici kısıtlamayı kaldırdı.'
+    : submittedReason || (status === 'suspended' ? 'Yönetici tarafından askıya alındı.' : 'Yönetici tarafından kapatıldı.')
+  const now = new Date()
+  await db.transaction(async (tx) => {
+    await tx.update(user).set({ isSuspended: status === 'suspended', isClosed: status === 'closed', banned: status !== 'active', banReason: status === 'active' ? null : reason, updatedAt: now }).where(eq(user.id, userId))
+    if (previousStatus !== status || submittedReason) {
+      await tx.insert(storeAccountModerationEvents).values({ id: crypto.randomUUID(), userId, actor: 'storego-admin', status, reason, createdAt: now })
+    }
+  })
   revalidatePath('/admin')
+  revalidatePath('/admin/accounts')
   revalidatePath('/')
 }
 
@@ -263,10 +276,19 @@ export async function updateAdminSettings(formData: FormData) {
   revalidatePath('/crex')
 }
 
+export async function getAccountModerationData() {
+  await requireAdmin()
+  const [accounts, events] = await Promise.all([
+    db.select({ id: user.id, name: user.name, email: user.email, isSuspended: user.isSuspended, isClosed: user.isClosed, banReason: user.banReason, updatedAt: user.updatedAt }).from(user).where(or(eq(user.isSuspended, true), eq(user.isClosed, true))).orderBy(desc(user.updatedAt)),
+    db.select({ id: storeAccountModerationEvents.id, userId: storeAccountModerationEvents.userId, name: user.name, email: user.email, status: storeAccountModerationEvents.status, reason: storeAccountModerationEvents.reason, createdAt: storeAccountModerationEvents.createdAt }).from(storeAccountModerationEvents).leftJoin(user, eq(user.id, storeAccountModerationEvents.userId)).orderBy(desc(storeAccountModerationEvents.createdAt)).limit(200),
+  ])
+  return { accounts, events }
+}
+
 export async function getAdminData() {
   await requireAdmin()
   const [users, settingsRows] = await Promise.all([
-    db.select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, isSuspended: user.isSuspended, isClosed: user.isClosed, badge: user.badge, createdAt: user.createdAt }).from(user).orderBy(user.createdAt),
+    db.select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, isSuspended: user.isSuspended, isClosed: user.isClosed, banReason: user.banReason, badge: user.badge, createdAt: user.createdAt }).from(user).orderBy(user.createdAt),
     db.select().from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1),
   ])
   const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true, downloadReward: 2, purchaseReward: 4, accountPurpose: 'Hesaplar uygulama ve oyunları keşfetmek, Crex puanları kazanıp kullanmak ve güvenilir ürünler yayımlamak için açılır.', supportAddress: 'Türkiye', supportPhone: '', supportEmail: 'support@banpansoftware.com', storeAnnouncement: 'BANPAN Store Go’da keşfet, kazan ve paylaş.', crexCardEnabled: true, crexAdsEnabled: true, animationsEnabled: true, gameRotationMinutes: 5 }

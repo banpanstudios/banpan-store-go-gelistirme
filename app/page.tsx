@@ -6,11 +6,15 @@ import { headers } from 'next/headers'
 import { desc, eq, sql } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 import { StoreDashboard } from '@/components/store-dashboard'
+import { AccountAccessNotice } from '@/components/account-access-notice'
 
 export default async function Page() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) redirect('/sign-in')
-  if (await isAccountRestricted(session.user.id)) return <main className="grid min-h-screen place-items-center bg-slate-950 p-6 text-white"><section className="max-w-lg rounded-3xl border border-white/10 bg-white/5 p-8"><p className="text-xs font-bold uppercase tracking-[.18em] text-blue-300">BANPAN Account Security</p><h1 className="mt-3 text-3xl font-black">Bu hesap erişimi durduruldu</h1><p className="mt-3 leading-7 text-slate-300">Hesabınız BANPAN Güvenlik ekibi tarafından dondurulmuştur. Yardım için info@banpansoftware.com veya BANPAN Support'tan yardım alın.</p><a href="mailto:support@banpansoftware.com" className="mt-6 inline-flex rounded-xl bg-blue-500 px-4 py-3 text-sm font-bold text-white">Destek ekibine yaz</a></section></main>
+  if (await isAccountRestricted(session.user.id)) {
+    const [account] = await db.select({ isSuspended: user.isSuspended, isClosed: user.isClosed, banReason: user.banReason }).from(user).where(eq(user.id, session.user.id)).limit(1)
+    return <AccountAccessNotice isClosed={Boolean(account?.isClosed)} reason={account?.banReason ?? null} />
+  }
   const [settings, notifications, crexWallet, crexTransactions, crexSettings] = await Promise.all([
     db.select().from(userSettings).where(eq(userSettings.userId, session.user.id)).limit(1),
     db.select({ id: storeNotifications.id, kind: storeNotifications.kind, title: storeNotifications.title, body: storeNotifications.body, readAt: storeNotifications.readAt, createdAt: storeNotifications.createdAt }).from(storeNotifications).where(eq(storeNotifications.userId, session.user.id)).orderBy(desc(storeNotifications.createdAt)).limit(40),

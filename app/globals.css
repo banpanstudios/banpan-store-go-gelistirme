@@ -471,3 +471,68 @@
     transform: translateY(0) scale(.98);
   }
 }
+
+@keyframes assistant-float {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-7px) rotate(1.5deg); }
+}
+
+@keyframes assistant-ring {
+  0% { opacity: .48; transform: scale(.88); }
+  70%, 100% { opacity: 0; transform: scale(1.35); }
+}
+
+@keyframes assistant-reveal {
+  from { opacity: 0; transform: translateY(14px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes assistant-sweep {
+  0%, 100% { transform: translateX(-130%) rotate(18deg); opacity: 0; }
+  35% { opacity: .65; }
+  65% { transform: translateX(260%) rotate(18deg); opacity: 0; }
+}
+
+@keyframes account-icon-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(242 140 140 / .16); }
+  50% { box-shadow: 0 0 0 14px rgb(242 140 140 / 0); }
+}
+
+.assistant-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid rgb(114 219 255 / .38);
+  border-radius: 999px;
+  background: #e8e8e8;
+  box-shadow: 0 0 0 3px rgb(114 219 255 / .08), 0 8px 22px rgb(0 0 0 / .25);
+}
+.assistant-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+.assistant-avatar-header { width: 2.75rem; height: 2.75rem; }
+.assistant-avatar-launcher { width: 2.75rem; height: 2.75rem; }
+.assistant-avatar-message { width: 2rem; height: 2rem; margin-top: .15rem; }
+.assistant-avatar-welcome { width: 6.5rem; height: 6.5rem; border-width: 2px; }
+.assistant-launcher { animation: assistant-float 3.6s ease-in-out infinite; }
+.assistant-greeting { animation: assistant-reveal .5s cubic-bezier(.2,.75,.3,1) both; }
+.account-hold { position: relative; background: radial-gradient(ellipse at 16% 12%, rgb(37 112 145 / .22), transparent 34%), radial-gradient(ellipse at 91% 86%, rgb(164 62 74 / .15), transparent 32%), #090d12; }
+.account-hold-card { animation: assistant-reveal .65s cubic-bezier(.2,.75,.3,1) both; }
+.account-hold-sweep { position: absolute; inset: -20% auto -20% 0; width: 18%; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(103 210 238 / .1), transparent); animation: assistant-sweep 8s ease-in-out infinite; }
+.account-hold-orbit { position: absolute; right: 1.25rem; top: 1.25rem; width: 2.75rem; aspect-ratio: 1; border: 1px solid rgb(242 140 140 / .18); border-radius: 50%; pointer-events: none; animation: assistant-ring 3.2s ease-out infinite; }
+.account-hold-orbit-two { animation-delay: 1.6s; }
+.account-hold-icon { animation: account-icon-pulse 3s ease-in-out infinite; }
+.account-hold-reason { animation: assistant-reveal .7s .12s both; }
+.account-status-card, .account-event-row { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.account-status-card:hover, .account-event-row:hover { transform: translateY(-3px); border-color: rgb(114 219 255 / .28); box-shadow: 0 14px 35px rgb(0 0 0 / .15); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-launcher:hover .assistant-avatar { animation: assistant-float 1.2s ease-in-out infinite; }
+  .assistant-avatar-launcher::after { content: ''; position: absolute; inset: 0; border-radius: inherit; animation: assistant-ring 2.5s ease-out infinite; pointer-events: none; }
+  .storefront-shell main section, .storefront-shell main article { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-launcher, .account-hold-card, .account-hold-sweep, .account-hold-orbit, .account-hold-icon, .account-hold-reason, .assistant-greeting { animation: none !important; }
+  .account-status-card, .account-event-row { transition: none !important; }
+  .account-status-card:hover, .account-event-row:hover { transform: none; }
+}
