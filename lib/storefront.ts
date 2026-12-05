@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
-import { apps, developerProfiles, user } from '@/lib/db/schema'
-import { desc, eq } from 'drizzle-orm'
+import { appDownloadEvents, appReviews, apps, developerProfiles, user } from '@/lib/db/schema'
+import { desc, eq, sql } from 'drizzle-orm'
 
 export async function getPublishedStoreApps() {
   return db.select({
@@ -11,6 +11,8 @@ export async function getPublishedStoreApps() {
     description: apps.description,
     developerName: developerProfiles.displayName,
     accountName: user.name,
+    downloadCount: sql<number>`(select count(*)::int from ${appDownloadEvents} where ${appDownloadEvents.appId} = ${apps.id})`,
+    reviewCount: sql<number>`(select count(*)::int from ${appReviews} where ${appReviews.appId} = ${apps.id})`,
   }).from(apps)
     .leftJoin(developerProfiles, eq(developerProfiles.userId, apps.userId))
     .leftJoin(user, eq(user.id, apps.userId))

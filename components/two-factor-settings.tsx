@@ -6,7 +6,7 @@ import { useState } from 'react'
 
 const inputClass = 'h-11 w-full rounded-xl border border-white/15 bg-[#101116] px-3 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-[#58c8f4] focus:ring-2 focus:ring-[#58c8f4]/20'
 
-export function TwoFactorSettings({ initialEnabled }: { initialEnabled: boolean }) {
+export function TwoFactorSettings({ initialEnabled, onEnabled }: { initialEnabled: boolean; onEnabled?: () => void }) {
   const [enabled, setEnabled] = useState(initialEnabled)
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -44,29 +44,10 @@ export function TwoFactorSettings({ initialEnabled }: { initialEnabled: boolean 
         setEnabled(true)
         setTotpUri('')
         setCode('')
+        onEnabled?.()
       }
     } catch {
       setError('Kod doğrulanamadı. Lütfen yeniden dene.')
-    } finally {
-      setPending(false)
-    }
-  }
-
-  async function disable(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!window.confirm('Authenticator doğrulamasını kapatmak istediğine emin misin?')) return
-    setError('')
-    setPending(true)
-    try {
-      const result = await authClient.twoFactor.disable({ password })
-      if (result.error) setError('Doğrulama kapatılamadı. Parolanı kontrol edip yeniden dene.')
-      else {
-        setEnabled(false)
-        setPassword('')
-        setRecoveryCodes([])
-      }
-    } catch {
-      setError('Doğrulama kapatılamadı. Lütfen daha sonra yeniden dene.')
     } finally {
       setPending(false)
     }
@@ -86,10 +67,7 @@ export function TwoFactorSettings({ initialEnabled }: { initialEnabled: boolean 
       </div>
 
       {enabled ? (
-        <form onSubmit={disable} className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="grid flex-1 gap-2 text-sm font-semibold text-zinc-200">Onay için parolanız<input className={inputClass} type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
-          <button disabled={pending} className="h-11 rounded-xl border border-rose-300/25 px-4 text-sm font-bold text-rose-200 transition hover:bg-rose-300/10 disabled:opacity-50">{pending ? 'İşleniyor…' : '2FA’yı kapat'}</button>
-        </form>
+        <p className="mt-5 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-4 text-sm leading-6 text-emerald-100">Hesap güvenliği için iki adımlı doğrulama zorunludur. Kurtarma kodlarını güvenli bir yerde sakla.</p>
       ) : totpUri ? (
         <div className="mt-5 grid gap-5 lg:grid-cols-[auto_1fr]">
           <div className="w-fit rounded-2xl bg-white p-4"><QRCode value={totpUri} size={176} aria-label="Authenticator uygulamasıyla taranacak BANPAN Store Go QR kodu" /></div>

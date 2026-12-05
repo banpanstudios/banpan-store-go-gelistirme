@@ -31,9 +31,9 @@ export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-u
         ? 'Opss birşeyler hatalı lütfen hatalı işmeleri düzeltiniz.'
         : 'Şuanda geçici sorun yaşıyoruz. Dilerseniz yeniden deneyebilir, bekleyerek deneyebilir veya info@banpansoftware.com adresine yazabilirsiniz.')
     } else if (mode === 'sign-in' && result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect) {
-      router.push('/two-factor')
+      router.push(`/two-factor?next=${encodeURIComponent(redirectTo)}`)
     } else {
-      router.push(redirectTo)
+      router.push(`/two-factor/setup?next=${encodeURIComponent(mode === 'sign-up' ? '/' : redirectTo)}`)
       router.refresh()
     }
   }
@@ -47,8 +47,10 @@ export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-u
 
     if (result.error) {
       setError('Hesabınıza ait geçiş anahtarı bulamadık. Bir tane oluşturun.')
+    } else if (result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect) {
+      router.push(`/two-factor?next=${encodeURIComponent(redirectTo)}`)
     } else {
-      router.push(redirectTo)
+      router.push(`/two-factor/setup?next=${encodeURIComponent(redirectTo)}`)
       router.refresh()
     }
   }
