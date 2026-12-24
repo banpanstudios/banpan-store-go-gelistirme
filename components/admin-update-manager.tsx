@@ -101,8 +101,8 @@ export function AdminUpdateManager({ updates }: { updates: UpdateRow[] }) {
     }
   }
 
-  return <section className="admin-release-manager mt-8 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200" aria-labelledby="release-manager-title">
-    <header><p className="text-xs font-bold uppercase tracking-[.16em] text-blue-700">MSIX · PWA</p><h2 id="release-manager-title" className="mt-2 text-xl font-black">Mağaza güncellemeleri</h2><p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Paket önce sistem tarafından biçim ve içerik açısından denetlenir; ardından yönetici sertifikalandırıp yayımlar. Kullanıcılar yalnızca yayımlanan sürümü görür.</p></header>
+  return <section id="admin-updates" className="admin-release-manager mt-8 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200" aria-labelledby="release-manager-title">
+    <header><p className="text-xs font-bold uppercase tracking-[.16em] text-blue-700">MSIX · PWA</p><h2 id="release-manager-title" className="mt-2 text-xl font-black">Mağaza güncellemeleri</h2><p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Paket önce sistem tarafından biçim ve içerik açısından denetlenir; ardından yönetici sertifikalandırıp yayımlar. Kök dizinde storego-verification.txt bulunmalı ve içinde 175069 yazmalıdır. Kullanıcılar yalnızca yayımlanan sürümü görür.</p></header>
     <form onSubmit={(event) => { event.preventDefault(); void addUpdate(new FormData(event.currentTarget), event.currentTarget) }} className="mt-5 grid gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-2" aria-busy={pending}>
       <label className="grid gap-1.5 text-sm font-semibold">Sürüm<input name="version" required pattern="\d+\.\d+\.\d+([-.][A-Za-z0-9.-]+)?" placeholder="1.2.3" className={inputClass} /></label>
       <label className="grid gap-1.5 text-sm font-semibold">Başlık<input name="title" required minLength={2} maxLength={120} placeholder="Güvenlik ve kararlılık güncellemesi" className={inputClass} /></label>

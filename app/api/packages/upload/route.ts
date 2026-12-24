@@ -97,6 +97,7 @@ export async function POST(request: Request) {
     if (statusCode === 401) {
       return NextResponse.json({ error: 'Paket depolama yetkilendirmesi başarısız oldu. Oturumunu yenileyip tekrar dene.' }, { status: 401 })
     }
-    return NextResponse.json({ error: 'Paket yükleme isteği doğrulanamadı. MSIX/PWA ZIP biçimini ve 250 MB sınırını kontrol et.' }, { status: 400 })
+    const markerError = cause instanceof Error && cause.message.startsWith('Paket doğrulama dosyası') ? cause.message : null
+    return NextResponse.json({ error: markerError ?? 'Paket yükleme isteği doğrulanamadı. MSIX/PWA ZIP biçimini ve 250 MB sınırını kontrol et.' }, { status: 400 })
   }
 }

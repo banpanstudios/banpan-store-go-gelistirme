@@ -9,7 +9,7 @@ import { RingLoader } from '@/components/ring-loader'
 export function StoreExperience({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const [launching, setLaunching] = useState(true)
-  const showQuickLinks = !['/sign-in', '/sign-up', '/admin/login', '/developer/login'].includes(pathname)
+  const showQuickLinks = !['/sign-in', '/sign-up', '/admin/login', '/developer/login'].includes(pathname) && !pathname.startsWith('/admin')
 
   useEffect(() => {
     setLaunching(true)

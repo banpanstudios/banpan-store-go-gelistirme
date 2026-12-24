@@ -83,12 +83,14 @@ export async function verifyAppPackage(formData: FormData) {
   let packageFormat = 'invalid'
   let packageFormatVerified = false
   let packageSignatureVerified = false
+  let packageFormatError: string | null = null
   try {
     const result = await verifyPackageArtifact(app.packageUrl, fileName)
     packageFormat = result.format
     packageFormatVerified = true
-  } catch {
+  } catch (cause) {
     packageFormat = 'invalid'
+    packageFormatError = cause instanceof Error ? cause.message : null
   }
   if (packageFormatVerified && app.packageSha256 && app.packageSignature && app.packageSigningPublicKey) {
     try {
@@ -98,7 +100,7 @@ export async function verifyAppPackage(formData: FormData) {
       packageSignatureVerified = false
     }
   }
-  const reviewReason = packageFormatVerified && packageSignatureVerified ? null : packageFormatVerified ? 'Geliştirici paket imzası doğrulanamadı.' : 'MSIX/PWA paketi ön işlem denetimini geçemedi.'
+  const reviewReason = packageFormatVerified && packageSignatureVerified ? null : packageFormatVerified ? 'Geliştirici paket imzası doğrulanamadı.' : packageFormatError ?? 'MSIX/PWA paketi ön işlem denetimini geçemedi.'
   await db.update(apps).set({ packageFormat, packageFormatVerified, packageSignatureVerified, packageFileName: fileName, reviewStage: reviewReason ? 'preprocessing_failed' : 'certification', reviewReason, updatedAt: new Date() }).where(eq(apps.id, appId))
   revalidatePath('/admin')
 }
