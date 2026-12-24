@@ -2,12 +2,23 @@
 
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport } from 'ai'
-import { ArrowDown, ArrowLeft, Maximize2, MessageCircle, Mic2, Send, Sparkles, Volume2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, Maximize2, MessageCircle, Mic, Mic2, Send, Sparkles, Volume2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 
 const suggestions = ['Crex nasıl kazanılır?', 'Oyunları nerede bulurum?', 'Uygulama nasıl indirilir?']
 
 type LisaMessage = { type: 'lisa:speak'; text: string } | { type: 'lisa:unlock' }
+type VoiceRecognition = {
+  lang: string
+  interimResults: boolean
+  maxAlternatives: number
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
+  onerror: ((event: { error: string }) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+}
+type VoiceRecognitionConstructor = new () => VoiceRecognition
 
 export function StoreAssistant() {
   const [isOpen, setIsOpen] = useState(false)
@@ -15,6 +26,9 @@ export function StoreAssistant() {
   const [autoSpeak, setAutoSpeak] = useState(true)
   const [avatarReady, setAvatarReady] = useState(false)
   const [audioNotice, setAudioNotice] = useState('')
+  const [isListening, setIsListening] = useState(false)
+  const recognitionRef = useRef<VoiceRecognition | null>(null)
+  const voiceDraftRef = useRef('')
   const transport = useMemo(() => new DefaultChatTransport({ api: '/api/store-assistant' }), [])
   const conversationRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
@@ -80,6 +94,51 @@ export function StoreAssistant() {
     setInput('')
   }
 
+  function toggleVoiceInput() {
+    if (isListening) {
+      recognitionRef.current?.stop()
+      return
+    }
+    const browserWindow = window as Window & { SpeechRecognition?: VoiceRecognitionConstructor; webkitSpeechRecognition?: VoiceRecognitionConstructor }
+    const Recognition = browserWindow.SpeechRecognition ?? browserWindow.webkitSpeechRecognition
+    if (!Recognition) {
+      setAudioNotice('Bu tarayıcı ses tanımayı desteklemiyor. Mesajını yazarak gönderebilirsin.')
+      return
+    }
+    const recognition = new Recognition()
+    recognition.lang = 'tr-TR'
+    recognition.interimResults = true
+    recognition.maxAlternatives = 1
+    voiceDraftRef.current = ''
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results).map((result) => result[0]?.transcript ?? '').join(' ').trim()
+      voiceDraftRef.current = transcript
+      setInput(transcript)
+      setAudioNotice('Seni dinliyorum…')
+    }
+    recognition.onerror = (event) => {
+      setIsListening(false)
+      setAudioNotice(event.error === 'not-allowed' ? 'Ses girişi izni verilmedi. Tarayıcı izinlerini kontrol et.' : 'Ses anlaşılamadı. Yeniden deneyebilir veya yazarak gönderebilirsin.')
+    }
+    recognition.onend = () => {
+      setIsListening(false)
+      recognitionRef.current = null
+      const transcript = voiceDraftRef.current
+      if (transcript) sendPrompt(transcript)
+    }
+    recognitionRef.current = recognition
+    unlockAudio()
+    setAudioNotice('Seni dinliyorum…')
+    try {
+      recognition.start()
+      setIsListening(true)
+    } catch {
+      recognitionRef.current = null
+      setIsListening(false)
+      setAudioNotice('Mikrofon başlatılamadı. Mikrofon iznini ve tarayıcı ayarlarını kontrol et.')
+    }
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     sendPrompt(input)
@@ -131,8 +190,10 @@ export function StoreAssistant() {
           <form onSubmit={handleSubmit} className="lisa-composer">
             <label htmlFor="store-assistant-input" className="sr-only">LİSA&apos;ya mesaj yaz</label>
             <textarea ref={inputRef} id="store-assistant-input" value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={handleKeyDown} maxLength={1500} disabled={isSending} rows={2} placeholder="Lisa&apos;ya bir şey sor…" autoComplete="off" />
+            <button type="button" aria-label={isListening ? 'Sesli girişi durdur' : 'Sesli mesajla konuş'} aria-pressed={isListening} onClick={toggleVoiceInput} disabled={isSending} className={isListening ? 'lisa-voice-button is-listening' : 'lisa-voice-button'}><Mic aria-hidden="true" /></button>
             <button type="submit" aria-label="Mesajı gönder" disabled={!input.trim() || isSending}><Send aria-hidden="true" /></button>
           </form>
+          <p className="sr-only" aria-live="polite">{audioNotice}</p>
           <p className="lisa-privacy-note">Mesajlar mağaza yardımı içindir. Şifre veya ödeme bilgisi paylaşma.</p>
         </section>
       </div>

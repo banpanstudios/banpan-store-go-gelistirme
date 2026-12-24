@@ -553,7 +553,7 @@
   0%, 60%, 100% { opacity: .3; transform: translateY(0); }
   30% { opacity: 1; transform: translateY(-5px); }
 }
-.store-launch-screen { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #000; color: #f4f4f5; animation: store-launch-exit 1.15s ease-in forwards; }
+.store-launch-screen { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #000; color: #f4f4f5; animation: store-launch-exit 4s ease-in forwards; }
 .store-launch-content { display: flex; flex-direction: column; align-items: center; gap: .7rem; text-align: center; }
 .store-launch-mark { display: grid; width: 2.8rem; height: 2.8rem; grid-template-columns: repeat(2, 1fr); gap: .18rem; transform: skewY(-5deg); }
 .store-launch-mark span { background: #1686d9; }
@@ -612,6 +612,9 @@
 .lisa-composer button:hover:not(:disabled) { background: #78d8fb; }
 .lisa-composer button:disabled { cursor: not-allowed; opacity: .4; }
 .lisa-composer button svg { width: 1.05rem; height: 1.05rem; }
+.lisa-composer .lisa-voice-button { border: 1px solid #34353d; background: #17181e; color: #c2c5cc; }
+.lisa-composer .lisa-voice-button:hover:not(:disabled) { border-color: #58c8f4; background: #14232d; color: #8ce1ff; }
+.lisa-composer .lisa-voice-button.is-listening { border-color: #58c8f4; background: #126284; color: #fff; box-shadow: 0 0 0 3px rgb(88 200 244 / .16); }
 .lisa-privacy-note { margin: .65rem 0 0; color: #7c7d86; font-size: .68rem; }
 @media (max-width: 820px) {
   .lisa-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(11rem, 34vh) minmax(0, 1fr); }
@@ -628,9 +631,20 @@
   .lisa-toolbar-button span { display: none; }
   .store-quick-links { left: .5rem; bottom: .5rem; }
   .store-quick-links a { gap: .25rem; padding: .5rem .6rem; font-size: .68rem; }
+  .store-quick-links a span { display: none; }
 }
+.help-article-content { margin-top: 2rem; color: #d3dce5; font-size: 1rem; line-height: 1.8; }
+.help-article-content h2 { margin-top: 2.5rem; margin-bottom: .75rem; color: #f5f8fc; font-size: 1.45rem; }
+.help-article-content h3 { margin-top: 1.75rem; margin-bottom: .5rem; color: #f5f8fc; font-size: 1.15rem; }
+.help-article-content p { margin-top: 1rem; }
+.help-article-content ul, .help-article-content ol { margin-top: 1rem; padding-left: 1.5rem; }
+.help-article-content li { margin-top: .55rem; padding-left: .2rem; }
+.help-article-content li::marker { color: #58c8f4; }
+.help-article-content a { color: #58c8f4; text-decoration: underline; text-underline-offset: .2em; }
+.help-article-content code { border-radius: .35rem; background: #192431; padding: .15rem .35rem; color: #9be6ff; font-size: .9em; }
+
 @media (prefers-reduced-motion: reduce) {
-  .store-launch-screen { animation-duration: .01ms; }
+  .store-launch-screen { animation: none; }
   .store-launch-dots i, .lisa-typing-dots i { animation: none !important; }
   .lisa-fullscreen { animation: none !important; }
   .store-quick-links a { transition: none; }

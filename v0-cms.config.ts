@@ -22,5 +22,13 @@ export default defineConfig({
         options: z.array(pollOption).min(2).max(8),
       }),
     }),
+    help: defineCollection({
+      label: 'Yardım merkezi makaleleri',
+      schema: defaultSchema.extend({
+        category: z.enum(['hesap', 'indirme', 'yayınlama', 'yükleme-takibi', 'güvenlik-crex']),
+        readTime: z.number().int().min(1).max(30).default(4),
+        featured: z.boolean().default(false),
+      }),
+    }),
   },
 })

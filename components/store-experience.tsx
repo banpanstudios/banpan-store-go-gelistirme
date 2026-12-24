@@ -3,8 +3,9 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowUpRight, House } from 'lucide-react'
+import { ArrowUpRight, CircleHelp, House } from 'lucide-react'
 import { RingLoader } from '@/components/ring-loader'
+import { StoreAssistant } from '@/components/store-assistant'
 
 export function StoreExperience({ children }: { children: ReactNode }) {
   const pathname = usePathname()
@@ -13,15 +14,17 @@ export function StoreExperience({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setLaunching(true)
-    const timeout = window.setTimeout(() => setLaunching(false), 1150)
+    const timeout = window.setTimeout(() => setLaunching(false), 4000)
     return () => window.clearTimeout(timeout)
   }, [pathname])
 
   return <>
     {children}
+    <StoreAssistant />
     {showQuickLinks && <nav aria-label="Hızlı mağaza bağlantıları" className="store-quick-links">
       <Link href="/" aria-label="Ana sayfaya dön"><House aria-hidden="true" /> <span>Ana sayfa</span></Link>
-      <Link href="/apps" aria-label="Uygulama mağazasına dön"><ArrowUpRight aria-hidden="true" /> <span>Mağazaya dön</span></Link>
+      <Link href="/apps" aria-label="Uygulama mağazasına dön"><ArrowUpRight aria-hidden="true" /> <span>Mağaza</span></Link>
+      <Link href="/help" aria-label="Yardım merkezini aç"><CircleHelp aria-hidden="true" /> <span>Yardım</span></Link>
     </nav>}
     {launching && <div role="status" aria-live="polite" aria-label={pathname === '/' ? 'BANPAN Store Go açılıyor' : 'Sayfa yükleniyor'} className="store-launch-screen">
       <div className="store-launch-content">
