@@ -1,6 +1,6 @@
 ---
-title: Yükleme ve yayın başvurusunun durumunu izleme
-description: Taslaktan yayıma uzanan aşamaların anlamı, durumun nerede görüleceği ve sorun halinde izlenecek yol.
+title: Yayıncılık ve yükleme durumları kontrollerş
+description: Uygulamalarınız ve izlenecek yardımcı araçlar
 date: '2026-12-24'
 status: published
 tags: [durum, izleme, başvuru, inceleme, hata]
@@ -11,7 +11,13 @@ featured: true
 
 ## Durumunu nerede görürsün?
 
-Hesabınla oturum açıp **Yayıncı Merkezi** sayfasındaki uygulamalar listesini veya `/publish` sayfasındaki başvuru alanını aç. Liste yalnızca hesabına ait uygulamaları gösterir. Bir başvuru kimliği aldıysan destek görüşmesinde bu kimliği paylaşabilirsin; parolanı, doğrulama kodunu veya özel anahtarını asla paylaşma.
+Yüklediğiniz uygulamaların durumlarını kontrol edebilmek için /publish sayfasını kontrol ediniz. Uygulamalarınızın mağazaya çıkması 2 iş günü kadar sürebilir. 
+
+Şu adımlar izlenecektir: Paket gönderilir > ön izleme ve paket uyumluluk kontrol sertifikası > sertifikasyon ve doğrulama süreçleri > yayıncılık.
+
+Hesabınla oturum açıp Yayıncı Merkezi sayfasındaki uygulamalar listesini veya /publish sayfasındaki başvuru alanını aç. Liste yalnızca hesabına ait uygulamaları gösterir. Bir başvuru kimliği aldıysan destek görüşmesinde bu kimliği paylaşabilirsin
+
+Destek talepleri açmak için support.banpansoftware.com adresine bakabilirsiniz. Eğer paketlerden hata alıyorsanız bunu bildirebilirsiniz.
 
 ## Aşamalar ne anlama gelir?
 
