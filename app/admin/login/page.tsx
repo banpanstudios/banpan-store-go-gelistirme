@@ -23,7 +23,7 @@ export default async function AdminLogin({ searchParams }: { searchParams: Promi
             <label className="grid gap-2 text-sm font-extrabold text-[#17191d]">Yönetici e-postası<input name="email" type="email" required className="h-12 rounded-xl border border-[#deddd9] bg-white px-4 text-sm font-semibold outline-none transition focus:border-[#ed3447] focus:ring-4 focus:ring-[#ed3447]/10" autoComplete="username" /></label>
             <label className="grid gap-2 text-sm font-extrabold text-[#17191d]">Güvenlik parolası<input name="password" type="password" required className="h-12 rounded-xl border border-[#deddd9] bg-white px-4 text-sm font-semibold outline-none transition focus:border-[#ed3447] focus:ring-4 focus:ring-[#ed3447]/10" autoComplete="current-password" /></label>
             <AdminImageChallenge token={challenge.token} targetOrder={challenge.targetOrder} pieceOrder={challenge.pieceOrder} />
-            <button className="h-12 rounded-xl bg-[#ed3447] text-sm font-extrabold text-white transition hover:bg-[#d52d3e] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ed3447]/25">Yönetim paneline gir</button>
+            <button className="h-12 rounded-xl bg-[#ed3447] text-sm font-extrabold text-white transition hover:bg-[#d52d3e] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ed3447]/25">Yönetim paneline giriş yapın</button>
           </form>
         </div>
       </section>
