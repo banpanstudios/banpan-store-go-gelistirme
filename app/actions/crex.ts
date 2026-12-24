@@ -37,7 +37,8 @@ export async function buyAppWithCrex(appId: string) {
     const price = Number(answers.crexPrice ?? 0)
     if (!Number.isSafeInteger(price) || price <= 0) throw new Error('Uygulama Crex ile satışa açık değil.')
     const [wallet] = await tx.select({ balance: sql<number>`coalesce(sum(${crexLedger.amount}), 0)::int` }).from(crexLedger).where(eq(crexLedger.userId, userId))
-    if (Number(wallet?.balance ?? 0) < price) throw new Error('Yeterli Crex bakiyen yok.')
+    const currentBalance = Number(wallet?.balance ?? 0)
+    if (currentBalance < price) throw new Error(`Bu uygulama ${price} Crex. Bakiyende ${currentBalance} Crex var; ${price - currentBalance} Crex daha kazanıp tekrar deneyebilirsin.`)
     const purchaseId = crypto.randomUUID()
     await tx.insert(crexPurchases).values({ id: purchaseId, userId, appId, price })
     await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: -price, reason: 'app_purchase', referenceId: purchaseId })
@@ -46,7 +47,7 @@ export async function buyAppWithCrex(appId: string) {
     const purchaseReward = Math.max(0, settings?.purchaseReward ?? 4)
     if (purchaseReward > 0) await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: purchaseReward, reason: 'purchase_reward', referenceId: purchaseId })
     const [updatedWallet] = await tx.select({ balance: sql<number>`coalesce(sum(${crexLedger.amount}), 0)::int` }).from(crexLedger).where(eq(crexLedger.userId, userId))
-    return { success: true, balance: Number(updatedWallet?.balance ?? 0) }
+    return { success: true, balance: Number(updatedWallet?.balance ?? 0), purchaseReward }
   }).then((result) => {
     revalidatePath('/')
     revalidatePath(`/apps/${appId}`)
@@ -64,7 +65,7 @@ export async function buyCrexProduct(productId: string) {
     const [owned] = await tx.select({ id: crexEntitlements.id }).from(crexEntitlements).where(and(eq(crexEntitlements.userId, userId), eq(crexEntitlements.itemType, product.productType), eq(crexEntitlements.itemId, productId))).limit(1)
     if (owned) throw new Error('Bu ürün zaten hesabında mevcut.')
     const [wallet] = await tx.select({ balance: sql<number>`coalesce(sum(${crexLedger.amount}), 0)::int` }).from(crexLedger).where(eq(crexLedger.userId, userId))
-    if (Number(wallet?.balance ?? 0) < product.price) throw new Error('Yeterli Crex bakiyen yok.')
+    if (Number(wallet?.balance ?? 0) < product.price) throw new Error(`Bu ürün ${product.price} Crex. Bakiyen yetersiz; Crex kazanıp tekrar deneyebilirsin.`)
     const entitlementId = crypto.randomUUID()
     await tx.insert(crexEntitlements).values({ id: entitlementId, userId, itemType: product.productType, itemId: productId })
     await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: -product.price, reason: `${product.productType}_purchase`, referenceId: entitlementId })
