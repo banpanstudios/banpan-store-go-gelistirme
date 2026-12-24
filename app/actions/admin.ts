@@ -3,11 +3,13 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { db } from '@/lib/db'
-import { adminSettings, apps, crexFonts, publishRequests, storeAccountModerationEvents, storeNotifications, user } from '@/lib/db/schema'
+import { adminSettings, apps, crexFonts, publishRequests, storeAccountModerationEvents, storeNotifications, storeUpdates, user } from '@/lib/db/schema'
 import { and, desc, eq, or } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { verifyAdminChallenge } from '@/lib/admin-captcha'
+import { calculatePackageSha256, verifyPackageArtifact } from '@/lib/package-validation'
+import { verifyDeveloperPackageSignature } from '@/lib/package-signing'
 
 const COOKIE_NAME = 'storego-admin'
 const ADMIN_SESSION_VALUE = 'storego-admin-session-v2'
@@ -72,11 +74,43 @@ export async function adminLogout() {
   redirect('/admin/login')
 }
 
+export async function verifyAppPackage(formData: FormData) {
+  await requireAdminPassword(formData)
+  const appId = String(formData.get('appId') ?? '')
+  const [app] = await db.select({ packageUrl: apps.packageUrl, packageFileName: apps.packageFileName, packageSha256: apps.packageSha256, packageSignature: apps.packageSignature, packageSigningPublicKey: apps.packageSigningPublicKey }).from(apps).where(eq(apps.id, appId)).limit(1)
+  if (!app?.packageUrl) throw new Error('Uygulama paket dosyası bulunamadı.')
+  const fileName = app.packageFileName || new URL(app.packageUrl).pathname.split('/').pop() || ''
+  let packageFormat = 'invalid'
+  let packageFormatVerified = false
+  let packageSignatureVerified = false
+  let packageFormatError: string | null = null
+  try {
+    const result = await verifyPackageArtifact(app.packageUrl, fileName)
+    packageFormat = result.format
+    packageFormatVerified = true
+  } catch (cause) {
+    packageFormat = 'invalid'
+    packageFormatError = cause instanceof Error ? cause.message : null
+  }
+  if (packageFormatVerified && app.packageSha256 && app.packageSignature && app.packageSigningPublicKey) {
+    try {
+      await verifyDeveloperPackageSignature({ packageUrl: app.packageUrl, expectedSha256: app.packageSha256, signature: app.packageSignature, publicKeyPem: app.packageSigningPublicKey })
+      packageSignatureVerified = true
+    } catch {
+      packageSignatureVerified = false
+    }
+  }
+  const reviewReason = packageFormatVerified && packageSignatureVerified ? null : packageFormatVerified ? 'Geliştirici paket imzası doğrulanamadı.' : packageFormatError ?? 'MSIX/PWA paketi ön işlem denetimini geçemedi.'
+  await db.update(apps).set({ packageFormat, packageFormatVerified, packageSignatureVerified, packageFileName: fileName, reviewStage: reviewReason ? 'preprocessing_failed' : 'certification', reviewReason, updatedAt: new Date() }).where(eq(apps.id, appId))
+  revalidatePath('/admin')
+}
+
 export async function approveApp(appId: string, formData: FormData) {
   await requireAdminPassword(formData)
-  const [pending] = await db.select({ id: apps.id, userId: apps.userId }).from(apps).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).limit(1)
+  const [pending] = await db.select({ id: apps.id, userId: apps.userId, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified }).from(apps).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).limit(1)
   if (!pending) throw new Error('Bu uygulama artık incelemede değil.')
-  await db.update(apps).set({ status: 'published', updatedAt: new Date() }).where(eq(apps.id, appId))
+  if (!pending.packageFormatVerified || !pending.packageSignatureVerified) throw new Error('Yayınlamadan önce paket biçimini ve geliştirici imzasını yeniden doğrula.')
+  await db.update(apps).set({ status: 'published', reviewStage: 'published', reviewReason: null, updatedAt: new Date() }).where(eq(apps.id, appId))
   await db.update(publishRequests).set({ status: 'approved' }).where(eq(publishRequests.appId, appId))
   await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: pending.userId, senderId: 'storego-admin', kind: 'notice', title: 'Uygulaman yayınlandı', body: 'Yönetici incelemesi tamamlandı ve uygulaman mağazada yayına alındı.' })
   revalidatePath('/')
@@ -104,11 +138,15 @@ export async function rejectCrexFont(fontId: string, formData: FormData) {
 
 export async function rejectApp(appId: string, formData: FormData) {
   await requireAdminPassword(formData)
-  const [pending] = await db.select({ userId: apps.userId }).from(apps).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).limit(1)
+  const reason = String(formData.get('reason') ?? '').trim()
+  if (reason.length < 10 || reason.length > 1000) throw new Error('Ret gerekçesi 10–1000 karakter arasında olmalı.')
+  const [pending] = await db.select({ userId: apps.userId, name: apps.name }).from(apps).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).limit(1)
   if (!pending) throw new Error('Bu uygulama artık incelemede değil.')
-  await db.update(apps).set({ status: 'rejected', updatedAt: new Date() }).where(eq(apps.id, appId))
+  await db.update(apps).set({ status: 'rejected', reviewStage: 'rejected', reviewReason: reason, updatedAt: new Date() }).where(eq(apps.id, appId))
   await db.update(publishRequests).set({ status: 'rejected' }).where(eq(publishRequests.appId, appId))
-  await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: pending.userId, senderId: 'storego-admin', kind: 'notice', title: 'Yayın başvurusu güncellendi', body: 'Uygulamanın yayın başvurusu bu incelemede onaylanmadı. Geliştirici panelinden bilgileri gözden geçirebilirsin.' })
+  await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: pending.userId, senderId: 'storego-admin', kind: 'notice', title: 'Yayın başvurusu reddedildi', body: `${pending.name} başvurusu: ${reason}` })
+  revalidatePath('/')
+  revalidatePath('/publish')
   revalidatePath('/admin')
 }
 
@@ -292,11 +330,60 @@ export async function getAdminData() {
     db.select().from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1),
   ])
   const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true, downloadReward: 2, purchaseReward: 4, accountPurpose: 'Hesaplar uygulama ve oyunları keşfetmek, Crex puanları kazanıp kullanmak ve güvenilir ürünler yayımlamak için açılır.', supportAddress: 'Türkiye', supportPhone: '', supportEmail: 'support@banpansoftware.com', storeAnnouncement: 'BANPAN Store Go’da keşfet, kazan ve paylaş.', crexCardEnabled: true, crexAdsEnabled: true, animationsEnabled: true, gameRotationMinutes: 5 }
-  const pendingApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, createdAt: apps.createdAt, category: apps.category, description: apps.description, version: apps.version, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(eq(apps.status, 'pending_review'))
+  const pendingApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, createdAt: apps.createdAt, category: apps.category, description: apps.description, version: apps.version, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(eq(apps.status, 'pending_review'))
   const [publishedApps, managedApps, pendingFonts] = await Promise.all([
     db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt }).from(apps).where(eq(apps.status, 'published')),
-    db.select({ id: apps.id, name: apps.name, slug: apps.slug, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, createdAt: apps.createdAt, category: apps.category, version: apps.version, storeHiddenUntil: apps.storeHiddenUntil, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).orderBy(desc(apps.createdAt)),
+    db.select({ id: apps.id, name: apps.name, slug: apps.slug, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, createdAt: apps.createdAt, category: apps.category, version: apps.version, storeHiddenUntil: apps.storeHiddenUntil, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).orderBy(desc(apps.createdAt)),
     db.select({ id: crexFonts.id, ownerId: crexFonts.ownerId, name: crexFonts.name, description: crexFonts.description, fileUrl: crexFonts.fileUrl, previewUrl: crexFonts.previewUrl, productType: crexFonts.productType, price: crexFonts.price, ownerName: user.name, ownerEmail: user.email }).from(crexFonts).leftJoin(user, eq(user.id, crexFonts.ownerId)).where(eq(crexFonts.status, 'pending')),
   ])
-  return { users, pendingApps, publishedApps, managedApps, pendingFonts, settings }
+  const updates = await db.select().from(storeUpdates).orderBy(desc(storeUpdates.createdAt))
+  return { users, pendingApps, publishedApps, managedApps, pendingFonts, settings, updates }
+}
+
+export async function createStoreUpdate(formData: FormData) {
+  await requireAdminPassword(formData)
+  const version = String(formData.get('version') ?? '').trim()
+  const title = String(formData.get('title') ?? '').trim()
+  const releaseNotes = String(formData.get('releaseNotes') ?? '').trim()
+  const packageUrl = String(formData.get('packageUrl') ?? '').trim()
+  const packageFileName = String(formData.get('packageFileName') ?? '').trim()
+  if (!/^\d+\.\d+\.\d+([-.][a-zA-Z0-9.-]+)?$/.test(version)) throw new Error('Sürüm 1.2.3 biçiminde olmalı.')
+  if (title.length < 2 || title.length > 120 || releaseNotes.length < 10 || releaseNotes.length > 2000) throw new Error('Başlık ve sürüm notları geçerli uzunlukta olmalı.')
+  if (!packageFileName || packageFileName.length > 180 || /[\\/\u0000-\u001f]/.test(packageFileName)) throw new Error('Paket dosya adı geçersiz.')
+  let url: URL
+  try {
+    url = new URL(packageUrl)
+  } catch {
+    throw new Error('Önce güncelleme paketini yükle.')
+  }
+  if (url.protocol !== 'https:' || url.port || url.username || url.password || url.search || url.hash || !url.hostname.endsWith('.public.blob.vercel-storage.com') || !url.pathname.startsWith('/store-updates/')) throw new Error('Güncelleme paketi güvenli mağaza alanına ait değil.')
+  const [existing] = await db.select({ id: storeUpdates.id }).from(storeUpdates).where(eq(storeUpdates.version, version)).limit(1)
+  if (existing) throw new Error('Bu sürüm numarası zaten kayıtlı.')
+  const packageFormat = await verifyPackageArtifact(packageUrl, packageFileName)
+  const packageSha256 = await calculatePackageSha256(packageUrl)
+  await db.insert(storeUpdates).values({ id: crypto.randomUUID(), version, title, releaseNotes, packageUrl, packageFileName, packageFormat: packageFormat.format, packageSha256, status: 'certification', createdBy: 'storego-admin' })
+  revalidatePath('/admin')
+  revalidatePath('/updates')
+  return { ok: true as const }
+}
+
+export async function publishStoreUpdate(updateId: string, formData: FormData) {
+  await requireAdminPassword(formData)
+  const [update] = await db.select({ id: storeUpdates.id, packageUrl: storeUpdates.packageUrl, packageFileName: storeUpdates.packageFileName, packageFormat: storeUpdates.packageFormat, packageSha256: storeUpdates.packageSha256 }).from(storeUpdates).where(and(eq(storeUpdates.id, updateId), eq(storeUpdates.status, 'certification'))).limit(1)
+  if (!update) throw new Error('Bu güncelleme sertifikasyon kuyruğunda değil.')
+  const packageFormat = await verifyPackageArtifact(update.packageUrl, update.packageFileName)
+  if (packageFormat.format !== update.packageFormat || await calculatePackageSha256(update.packageUrl) !== update.packageSha256) throw new Error('Paket ön işlem kaydından sonra değişmiş; yayın durduruldu.')
+  const published = await db.update(storeUpdates).set({ status: 'published', rejectionReason: null, publishedAt: new Date(), updatedAt: new Date() }).where(and(eq(storeUpdates.id, updateId), eq(storeUpdates.status, 'certification'))).returning({ id: storeUpdates.id })
+  if (published.length === 0) throw new Error('Güncelleme başka bir yönetici tarafından zaten işlendi.')
+  revalidatePath('/admin')
+  revalidatePath('/updates')
+}
+
+export async function rejectStoreUpdate(updateId: string, formData: FormData) {
+  await requireAdminPassword(formData)
+  const reason = String(formData.get('reason') ?? '').trim()
+  if (reason.length < 10 || reason.length > 1000) throw new Error('Ret gerekçesi 10–1000 karakter arasında olmalı.')
+  const rejected = await db.update(storeUpdates).set({ status: 'rejected', rejectionReason: reason, updatedAt: new Date() }).where(and(eq(storeUpdates.id, updateId), eq(storeUpdates.status, 'certification'))).returning({ id: storeUpdates.id })
+  if (rejected.length === 0) throw new Error('Güncelleme başka bir yönetici tarafından zaten işlendi.')
+  revalidatePath('/admin')
 }

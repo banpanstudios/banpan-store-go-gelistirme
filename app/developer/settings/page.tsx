@@ -7,6 +7,7 @@ import { auth } from '@/lib/auth'
 import { isAccountRestricted } from '@/lib/account-access'
 import { db } from '@/lib/db'
 import { developerProfiles, userSettings } from '@/lib/db/schema'
+import { DeveloperSigningKey } from '@/components/developer-signing-key'
 
 export default async function DeveloperSettingsPage() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -23,7 +24,7 @@ export default async function DeveloperSettingsPage() {
   return (
     <main className="min-h-screen bg-[#f6f8f3] px-5 py-8 text-[#1d281d] sm:px-8">
       <div className="mx-auto max-w-3xl">
-        <Link href="/developer/panel" className="text-sm font-semibold text-[#547447] hover:text-[#1d281d]">← Geliştirici paneline dön</Link>
+        <div className="flex flex-wrap gap-4"><Link href="/developer/panel" className="text-sm font-semibold text-[#547447] hover:text-[#1d281d]">← Geliştirici hesap merkezi</Link><Link href="/publish" className="text-sm font-semibold text-[#547447] hover:text-[#1d281d]">Paket yükle</Link><Link href="/" className="text-sm font-semibold text-[#547447] hover:text-[#1d281d]">Mağaza ana sayfası</Link></div>
         <header className="mt-7 border-b border-[#dce8d7] pb-6">
           <p className="text-sm font-bold uppercase tracking-[.14em] text-[#547447]">BANPAN geliştirici merkezi</p>
           <h1 className="mt-2 text-3xl font-black tracking-[-.04em]">Geliştirici ayarları</h1>
@@ -40,6 +41,8 @@ export default async function DeveloperSettingsPage() {
             <button className="w-fit rounded-xl bg-[#1d281d] px-5 py-3 text-sm font-bold text-white">Profili kaydet</button>
           </form>
         </section>
+
+        <DeveloperSigningKey initialPublicKey={profile?.signingPublicKey ?? null} />
 
         <section className="mt-5 rounded-[2rem] border border-[#dce8d7] bg-white p-6 sm:p-8">
           <h2 className="text-xl font-bold">Hesap tercihleri</h2>

@@ -1,6 +1,6 @@
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { adminSettings, apps } from '@/lib/db/schema'
+import { adminSettings, apps, developerProfiles } from '@/lib/db/schema'
 import { headers } from 'next/headers'
 import { desc, eq } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
@@ -13,11 +13,13 @@ export default async function PublishPage({ searchParams }: { searchParams: Prom
   if (!session?.user) redirect('/sign-in')
   if (await isAccountRestricted(session.user.id)) redirect('/?restricted=1')
   if (!session.user.twoFactorEnabled) redirect('/two-factor/setup?next=%2Fpublish')
-  const [ownedApps, settingsRows] = await Promise.all([
-    db.select({ id: apps.id, name: apps.name, description: apps.description, status: apps.status }).from(apps).where(eq(apps.userId, session.user.id)).orderBy(desc(apps.createdAt)),
+  const [ownedApps, settingsRows, profileRows] = await Promise.all([
+    db.select({ id: apps.id, name: apps.name, description: apps.description, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified }).from(apps).where(eq(apps.userId, session.user.id)).orderBy(desc(apps.createdAt)),
     db.select({ allowAppSubmissions: adminSettings.allowAppSubmissions }).from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1),
+    db.select({ signingPublicKey: developerProfiles.signingPublicKey }).from(developerProfiles).where(eq(developerProfiles.userId, session.user.id)).limit(1),
   ])
   const allowSubmissions = settingsRows[0]?.allowAppSubmissions !== false
+  const hasSigningKey = Boolean(profileRows[0]?.signingPublicKey)
   const { appId } = await searchParams
 
   return (
@@ -28,7 +30,7 @@ export default async function PublishPage({ searchParams }: { searchParams: Prom
           <Link href="/" className="rounded-xl border border-[#dce3ed] px-4 py-2.5 text-sm font-semibold text-[#536178] hover:bg-[#f7f9fc]">Mağazaya dön</Link>
         </div>
       </header>
-      <PublishWorkspace apps={ownedApps} initialAppId={appId ?? ''} verified={Boolean(session.user.emailVerified)} userId={session.user.id} allowSubmissions={allowSubmissions} />
+      <PublishWorkspace apps={ownedApps} initialAppId={appId ?? ''} verified={Boolean(session.user.emailVerified)} userId={session.user.id} allowSubmissions={allowSubmissions} hasSigningKey={hasSigningKey} />
     </main>
   )
 }
