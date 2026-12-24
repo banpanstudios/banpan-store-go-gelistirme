@@ -5,6 +5,7 @@ import { isAccountRestricted } from '@/lib/account-access'
 import { and, eq, isNull, lte, or } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
+import { verifyPackageArtifact } from '@/lib/package-validation'
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -41,9 +42,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return Response.json({ error: 'Uygulama paketi için geçerli bir indirme adresi bulunamadı.' }, { status: 502 })
   }
 
-  const extension = packageUrl.pathname.match(/\.(apk|exe|zip)$/i)?.[1]?.toLowerCase()
-  if (packageUrl.protocol !== 'https:' || !packageUrl.hostname.endsWith('.public.blob.vercel-storage.com') || !extension) {
-    return Response.json({ error: 'Uygulama paketinin indirme adresi geçersiz.' }, { status: 502 })
+  const extension = packageUrl.pathname.match(/\.(msix|zip)$/i)?.[1]?.toLowerCase()
+  if (packageUrl.protocol !== 'https:' || packageUrl.port || packageUrl.username || packageUrl.password || packageUrl.search || packageUrl.hash || !packageUrl.hostname.endsWith('.public.blob.vercel-storage.com') || !packageUrl.pathname.startsWith('/packages/') || !extension) {
+    return Response.json({ error: 'Uygulama paketi yalnızca geçerli MSIX veya PWA ZIP olabilir.' }, { status: 502 })
+  }
+  try {
+    const packageFileName = packageUrl.pathname.split('/').pop() ?? ''
+    await verifyPackageArtifact(packageUrl.toString(), packageFileName)
+  } catch {
+    return Response.json({ error: 'Uygulama paketi MSIX/PWA ön işlem denetimini geçemedi.' }, { status: 502 })
   }
 
   let packageResponse: Response

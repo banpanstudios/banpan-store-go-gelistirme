@@ -2,7 +2,7 @@
 
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { adminSettings, apps, publishRequests } from '@/lib/db/schema'
+import { adminSettings, apps, packageUploadVerifications, publishRequests } from '@/lib/db/schema'
 import { headers } from 'next/headers'
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
@@ -10,6 +10,7 @@ import { redirect } from 'next/navigation'
 import { del } from '@vercel/blob'
 import { isAccountRestricted } from '@/lib/account-access'
 import { randomInt } from 'node:crypto'
+import { verifyPackageArtifact } from '@/lib/package-validation'
 
 async function userId() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -39,7 +40,11 @@ export async function createApp(formData: FormData) {
   const category = String(formData.get('category') || 'Productivity')
   const version = String(formData.get('version') || '1.0.0').trim()
   const packageUrl = String(formData.get('packageUrl') || '')
+  const packageName = String(formData.get('packageName') || '').trim()
+  const packageFileName = String(formData.get('packageFileName') || '').trim()
   if (name.length < 2 || name.length > 80 || description.length < 10 || description.length > 2000) throw new Error('Uygulama adı veya açıklaması geçersiz.')
+  if (!/^[a-zA-Z0-9._-]{2,100}$/.test(packageName)) throw new Error('Paket adı 2–100 karakter olmalı; harf, sayı, nokta, alt çizgi ve tire kullan.')
+  if (!packageFileName || packageFileName.length > 180 || /[\\/\u0000-\u001f]/.test(packageFileName)) throw new Error('Paket dosya adı geçersiz.')
   if (!/^\d+\.\d+\.\d+([-.][a-zA-Z0-9.-]+)?$/.test(version)) return { ok: false as const, error: 'Sürümü 1.2.3 biçiminde gir.' }
   let parsedPackageUrl: URL
   try {
@@ -47,12 +52,18 @@ export async function createApp(formData: FormData) {
   } catch {
     throw new Error('Önce uygulama paketini yükle.')
   }
-  if (parsedPackageUrl.protocol !== 'https:' || parsedPackageUrl.search || parsedPackageUrl.hash || !parsedPackageUrl.hostname.endsWith('.public.blob.vercel-storage.com') || !parsedPackageUrl.pathname.startsWith(`/packages/${ownerId}/`) || !/\.(apk|exe|zip)$/i.test(parsedPackageUrl.pathname)) {
-    throw new Error('Yüklenen paket bu geliştirici hesabına ait değil veya desteklenmeyen bir dosya.')
+  if (parsedPackageUrl.protocol !== 'https:' || parsedPackageUrl.search || parsedPackageUrl.hash || !parsedPackageUrl.hostname.endsWith('.public.blob.vercel-storage.com') || !parsedPackageUrl.pathname.startsWith(`/packages/${ownerId}/`) || !/\.(msix|zip)$/i.test(parsedPackageUrl.pathname)) {
+    throw new Error('Yalnızca hesabınıza yüklenmiş MSIX veya doğrulanabilir PWA ZIP paketleri kabul edilir.')
   }
+  const [verifiedPackage] = await db.select().from(packageUploadVerifications).where(and(eq(packageUploadVerifications.packageUrl, packageUrl), eq(packageUploadVerifications.userId, ownerId))).limit(1)
+  if (!verifiedPackage?.formatVerified || !verifiedPackage.signatureVerified) return { ok: false as const, error: 'Paket yüklemesi tamamlanmadan önce geliştirici imzası doğrulanmadı. Anahtarı kontrol edip yeniden yükle.' }
+  if (verifiedPackage.packageName !== packageName || verifiedPackage.packageFileName !== packageFileName) return { ok: false as const, error: 'İmzalı paket bilgileri yükleme başvurusuyla eşleşmiyor.' }
   const id = crypto.randomUUID()
   const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${id.slice(0, 6)}`
-  await db.insert(apps).values({ id, userId: ownerId, name, slug, category, description, icon: name.slice(0, 1).toUpperCase(), version, packageUrl })
+  await db.transaction(async (tx) => {
+    await tx.insert(apps).values({ id, userId: ownerId, name, slug, category, description, icon: name.slice(0, 1).toUpperCase(), version, packageUrl, packageName, packageFileName, packageFormat: verifiedPackage.packageFormat, packageFormatVerified: true, packageSha256: verifiedPackage.packageSha256, packageSignature: verifiedPackage.packageSignature, packageSigningPublicKey: verifiedPackage.signingPublicKey, packageSignatureVerified: true })
+    await tx.delete(packageUploadVerifications).where(and(eq(packageUploadVerifications.packageUrl, packageUrl), eq(packageUploadVerifications.userId, ownerId)))
+  })
   revalidatePath('/')
   revalidatePath('/publish')
   return { ok: true as const, id }
@@ -96,14 +107,39 @@ export async function submitPublishRequest(formData: FormData) {
   const blockReason = await getAppSubmissionBlockReason()
   if (blockReason) return { ok: false as const, error: blockReason }
   const appId = String(formData.get('appId'))
-  const owned = await db.select({ id: apps.id, status: apps.status }).from(apps).where(and(eq(apps.id, appId), eq(apps.userId, ownerId))).limit(1)
+  const owned = await db.select({ id: apps.id, status: apps.status, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256 }).from(apps).where(and(eq(apps.id, appId), eq(apps.userId, ownerId))).limit(1)
   if (!owned[0] || !['draft', 'rejected'].includes(owned[0].status)) throw new Error('Bu uygulama için yayın başvurusu gönderilemiyor.')
   const pricing = String(formData.get('pricing') || 'Ücretsiz')
   const crexPrice = Number(formData.get('crexPrice') || 0)
   if (!['Ücretsiz', 'Ücretli'].includes(pricing) || !Number.isSafeInteger(crexPrice) || (pricing === 'Ücretli' && (crexPrice < 1 || crexPrice > 100000))) throw new Error('Uygulama fiyatı geçersiz.')
   const submissionId = randomInt(10_000_000_000, 100_000_000_000).toString()
+  if (!owned[0].packageUrl) throw new Error('İnceleme için yüklenmiş bir paket bulunamadı.')
+  if (!owned[0].packageSignatureVerified) throw new Error('İnceleme başvurusu için paketi geliştirici özel anahtarınla imzala ve yeniden yükle.')
+  const uploadReason = String(formData.get('packageReason') ?? '').trim()
+  const submittedPackageName = String(formData.get('packageName') ?? owned[0].packageName).trim()
+  if (uploadReason.length < 10 || uploadReason.length > 1200) throw new Error('Paketin amacını 10–1200 karakter arasında açıkla.')
+  if (!/^[a-zA-Z0-9._-]{2,100}$/.test(submittedPackageName)) throw new Error('Paket adı biçimi geçersiz.')
+  const packageFileName = owned[0].packageFileName || new URL(owned[0].packageUrl).pathname.split('/').pop() || ''
+  let packageVerification: Awaited<ReturnType<typeof verifyPackageArtifact>>
+  try {
+    packageVerification = await verifyPackageArtifact(owned[0].packageUrl, packageFileName)
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : 'Paket ön işlem denetimini geçemedi.'
+    await db.update(apps).set({ reviewStage: 'preprocessing_failed', reviewReason: reason, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
+    revalidatePath('/')
+    revalidatePath('/publish')
+    return { ok: false as const, error: reason }
+  }
+  await db.update(apps).set({ packageFormat: packageVerification.format, packageFormatVerified: true, packageFileName, packageName: submittedPackageName, reviewStage: 'certification', reviewReason: null, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
   const answers = {
     submissionId,
+    packageName: submittedPackageName,
+    packageFileName,
+    packageFormat: packageVerification.format,
+    packageFormatVerified: packageVerification.verified,
+    packageSignatureVerified: owned[0].packageSignatureVerified,
+    packageSha256: owned[0].packageSha256,
+    packageReason: uploadReason,
     content: String(formData.get('content') || ''),
     privacy: String(formData.get('privacy') || ''),
     permissions: String(formData.get('permissions') || ''),
@@ -124,7 +160,7 @@ export async function submitPublishRequest(formData: FormData) {
     previewUrl: validatePreviewUrl(String(formData.get('previewUrl') || '')),
   }
   await db.insert(publishRequests).values({ id: crypto.randomUUID(), appId, userId: ownerId, answers })
-  await db.update(apps).set({ status: 'pending_review', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
+  await db.update(apps).set({ status: 'pending_review', reviewStage: 'certification', reviewReason: null, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
   revalidatePath('/')
   return { ok: true as const, submissionId }
 }

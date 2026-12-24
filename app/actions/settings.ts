@@ -1,8 +1,9 @@
 'use server'
 
+import { createPublicKey } from 'node:crypto'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { developerProfiles, user, userSettings } from '@/lib/db/schema'
+import { developerProfiles, user, userContactDetails, userSettings } from '@/lib/db/schema'
 import { eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
@@ -65,6 +66,42 @@ export async function updateDeveloperProfile(formData: FormData) {
   await db.insert(developerProfiles).values({ userId, displayName, bio, website, updatedAt: new Date() }).onConflictDoUpdate({ target: developerProfiles.userId, set: { displayName, bio, website, updatedAt: new Date() } })
   revalidatePath('/developer/panel')
   revalidatePath('/')
+}
+
+export async function saveUserContactDetails(formData: FormData) {
+  const userId = await getUserId()
+  const phone = String(formData.get('phone') ?? '').trim()
+  const addressLine = String(formData.get('addressLine') ?? '').trim()
+  const city = String(formData.get('city') ?? '').trim()
+  const country = String(formData.get('country') ?? '').trim()
+  if (phone.length > 40 || addressLine.length > 180 || city.length > 100 || country.length > 100) throw new Error('İletişim bilgileri izin verilen uzunluğu aşıyor.')
+  if (phone && !/^[+()\d\s.-]{6,40}$/.test(phone)) throw new Error('Telefon numarasını kontrol et.')
+  const values = { userId, phone, addressLine, city, country, updatedAt: new Date() }
+  await db.insert(userContactDetails).values(values).onConflictDoUpdate({ target: userContactDetails.userId, set: { phone, addressLine, city, country, updatedAt: values.updatedAt } })
+  revalidatePath('/')
+}
+
+export async function saveDeveloperSigningPublicKey(formData: FormData) {
+  const userId = await getUserId()
+  const submittedKey = String(formData.get('signingPublicKey') ?? '').trim()
+  if (submittedKey.length > 2048 || !submittedKey.startsWith('-----BEGIN PUBLIC KEY-----') || submittedKey.includes('PRIVATE KEY')) throw new Error('Yalnızca Ed25519 açık anahtar PEM dosyası kabul edilir.')
+  let publicKeyPem: string
+  try {
+    const key = createPublicKey(submittedKey)
+    if (key.asymmetricKeyType !== 'ed25519') throw new Error()
+    publicKeyPem = key.export({ type: 'spki', format: 'pem' }).toString()
+  } catch {
+    throw new Error('Açık anahtar geçersiz. Geliştirici merkezinden yeni Ed25519 anahtarı üret.')
+  }
+  const [profile] = await db.select({ userId: developerProfiles.userId }).from(developerProfiles).where(eq(developerProfiles.userId, userId)).limit(1)
+  if (profile) {
+    await db.update(developerProfiles).set({ signingPublicKey: publicKeyPem, updatedAt: new Date() }).where(eq(developerProfiles.userId, userId))
+  } else {
+    const [account] = await db.select({ name: user.name }).from(user).where(eq(user.id, userId)).limit(1)
+    await db.insert(developerProfiles).values({ userId, displayName: account?.name ?? 'Geliştirici', signingPublicKey: publicKeyPem, updatedAt: new Date() })
+  }
+  revalidatePath('/developer/settings')
+  revalidatePath('/developer/panel')
 }
 
 export async function updateAccountProfile(input: { name: string }) {

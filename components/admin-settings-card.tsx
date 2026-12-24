@@ -23,6 +23,7 @@ const pages = [
   { id: 'store', title: 'Mağaza', description: 'Mağaza bilgileri ve iletişim', marker: '01' },
   { id: 'accounts', title: 'Hesaplar', description: 'Geliştirici ve başvuru kuralları', marker: '02' },
   { id: 'crex', title: 'Crex', description: 'Ödüller ve vitrin seçenekleri', marker: '03' },
+  { id: 'review', title: 'Paket inceleme', description: 'Dosya güvenliği ve süreç bilgisi', marker: '04' },
 ]
 
 function SecurityPassword() {
@@ -73,6 +74,12 @@ export function AdminSettingsCard({ settings }: { settings: AdminSettings }) {
             <Toggle name="crexAdsEnabled" title="Crex tanıtım alanı" description="Vitrinde Crex mağazasına ait tanıtım kartlarını gösterir." checked={settings.crexAdsEnabled} />
             <Toggle name="animationsEnabled" title="Hareketli vitrin efektleri" description="Mağaza kartlarının yumuşak animasyonlarını etkinleştirir." checked={settings.animationsEnabled} />
           </div>
+        </div>
+        <div hidden={activePage !== 'review'} className="grid gap-4">
+          <div><h3 className="text-lg font-bold text-white">Paket inceleme merkezi</h3><p className="mt-1 text-sm leading-6 text-slate-400">Paket adı, dosya biçimi başlık kontrolü ve Ed25519 geliştirici imzası inceleme kartında görünür.</p></div>
+          <div className="rounded-2xl border border-white/10 bg-[#100e15] p-5"><p className="font-bold text-slate-100">Güvenli dosya doğrulama</p><p className="mt-2 text-sm leading-6 text-slate-400">MSIX için Appx manifesti, blok haritası ve imza dosyası; PWA ZIP için index.html, web manifest ve service worker sunucuda denetlenir. Ed25519 imzası paketin SHA-256 özetine ve kayıtlı geliştirici açık anahtarına göre doğrulanır. Dosya hiçbir aşamada çalıştırılmaz.</p></div>
+          <div className="rounded-2xl border border-white/10 bg-[#100e15] p-5"><p className="font-bold text-slate-100">İnceleme kararı yönetici onayındadır</p><p className="mt-2 text-sm leading-6 text-slate-400">Başlık imzası tek başına dosyanın güvenli olduğunu kanıtlamaz. Paketi ayrıca güvenlik ve gizlilik kurallarına göre değerlendir; şüpheli dosyaları indirme ya da çalıştırma.</p></div>
+          <p className="text-xs leading-5 text-slate-400">Bu sekme bilgi amaçlıdır. Paket başlığını tekrar denetleme işlemi her uygulamanın inceleme kartındaki yönetici onayıyla yapılır.</p>
         </div>
         <div className="mt-8 flex flex-wrap items-end justify-between gap-4 border-t border-white/10 pt-5"><p className="max-w-sm text-xs leading-5 text-slate-400">Kaydetme işlemi tüm ayar sayfalarındaki mevcut değerleri korur.</p><div className="flex flex-wrap items-end gap-3"><SecurityPassword /><button className="admin-primary-button h-10 rounded-xl px-5 text-sm font-bold text-white">Ayarları kaydet</button></div></div>
       </div>

@@ -13,6 +13,13 @@ type ManagedApp = {
   version: string
   storeHiddenUntil: Date | null
   answers: unknown
+  packageName: string
+  packageFileName: string
+  packageFormat: string
+  packageFormatVerified: boolean
+  packageSignatureVerified: boolean
+  packageSha256: string
+  packageUrl: string | null
 }
 
 function SecurityPassword() {
@@ -59,10 +66,10 @@ export function AdminAppManagement({ apps }: { apps: ManagedApp[] }) {
       const currentlyHidden = app.storeHiddenUntil ? app.storeHiddenUntil.getTime() > Date.now() : false
       return <article key={app.id} className="rounded-2xl border border-slate-200 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-extrabold">{app.name}</h3><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{getStatusLabel(app.status)}</span>{currentlyHidden && <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">Geçici gizli · {app.storeHiddenUntil?.toLocaleDateString('tr-TR')}</span>}</div><p className="mt-1 text-sm text-slate-500">{app.category} · v{app.version} · {app.userName ?? 'Geliştirici'} ({app.userEmail ?? app.userId})</p></div>
+          <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-extrabold">{app.name}</h3><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{getStatusLabel(app.status)}</span>{currentlyHidden && <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">Geçici gizli · {app.storeHiddenUntil?.toLocaleDateString('tr-TR')}</span>}</div><p className="mt-1 text-sm text-slate-500">{app.category} · v{app.version} · {app.userName ?? 'Geliştirici'} ({app.userEmail ?? app.userId})</p><p className="mt-2 text-xs leading-5 text-slate-400">Paket: {app.packageName || 'Belirtilmemiş'} · {app.packageFileName || 'Dosya adı yok'} · {app.packageFormatVerified ? `${app.packageFormat} başlığı doğrulandı` : app.packageFormat === 'invalid' ? 'Başlık doğrulanamadı' : 'Henüz doğrulanmadı'} · {app.packageSignatureVerified ? 'Ed25519 imzası doğrulandı' : 'Geliştirici imzası doğrulanmadı'}</p><p className="mt-1 text-xs text-slate-500">Başlık denetimi dosyayı çalıştırmaz; imza doğrulaması güvenlik incelemesinin yerini almaz.</p></div>
           {previewUrl && app.status === 'published' && <a href={previewUrl} target="_blank" rel="noreferrer" className="rounded-xl border border-blue-200 px-3 py-2 text-xs font-bold text-blue-700">Önizlemeyi yeni sekmede aç</a>}
         </div>
-        {previewUrl && app.status === 'published' && <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50"><div className="border-b border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600">Yalıtılmış web önizlemesi · sadece web adresleri çalışır; APK ve EXE çalıştırılmaz</div><iframe title={`${app.name} web önizlemesi`} src={previewUrl} sandbox="allow-scripts" referrerPolicy="no-referrer" loading="lazy" className="h-96 w-full bg-white" /></div>}
+        {previewUrl && app.status === 'published' && <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50"><div className="border-b border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600">Yalıtılmış web önizlemesi · web adresleri çalışır; MSIX ve PWA paketleri tarayıcıda çalıştırılmaz</div><iframe title={`${app.name} web önizlemesi`} src={previewUrl} sandbox="allow-scripts" referrerPolicy="no-referrer" loading="lazy" className="h-96 w-full bg-white" /></div>}
         <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
           {app.status === 'published' && <>
             {currentlyHidden ? <LifecycleForm appId={app.id} action="show" className="flex flex-wrap items-end gap-2"><span className="self-center text-xs text-slate-500">Mağazada yeniden göster</span></LifecycleForm> : <form action={updateAppLifecycle} className="flex flex-wrap items-end gap-2"><input type="hidden" name="appId" value={app.id} /><input type="hidden" name="action" value="hide" /><label className="grid gap-1 text-xs font-semibold text-slate-500">Geçici kaldırma süresi<select name="hideDays" defaultValue="7" className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900"><option value="1">1 gün</option><option value="7">7 gün</option><option value="30">30 gün</option><option value="90">90 gün</option></select></label><SecurityPassword /><button className="h-10 rounded-xl border border-amber-200 bg-amber-50 px-3 text-xs font-bold text-amber-800">Geçici kaldır</button></form>}
