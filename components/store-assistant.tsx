@@ -2,12 +2,11 @@
 
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport } from 'ai'
-import { ArrowDown, ArrowLeft, Maximize2, MessageCircle, Mic, Mic2, Send, Sparkles, Volume2, X } from 'lucide-react'
+import { ArrowDown, Maximize2, MessageCircle, Mic, Send, Sparkles, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 
 const suggestions = ['Crex nasıl kazanılır?', 'Oyunları nerede bulurum?', 'Uygulama nasıl indirilir?']
 
-type LisaMessage = { type: 'lisa:speak'; text: string } | { type: 'lisa:unlock' }
 type VoiceRecognition = {
   lang: string
   interimResults: boolean
@@ -23,17 +22,13 @@ type VoiceRecognitionConstructor = new () => VoiceRecognition
 export function StoreAssistant() {
   const [isOpen, setIsOpen] = useState(false)
   const [input, setInput] = useState('')
-  const [autoSpeak, setAutoSpeak] = useState(true)
-  const [avatarReady, setAvatarReady] = useState(false)
   const [audioNotice, setAudioNotice] = useState('')
   const [isListening, setIsListening] = useState(false)
   const recognitionRef = useRef<VoiceRecognition | null>(null)
   const voiceDraftRef = useRef('')
   const transport = useMemo(() => new DefaultChatTransport({ api: '/api/store-assistant' }), [])
   const conversationRef = useRef<HTMLDivElement>(null)
-  const frameRef = useRef<HTMLIFrameElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
-  const lastSpokenId = useRef('')
   const { messages, sendMessage, status, error } = useChat({ transport })
   const isSending = status === 'submitted' || status === 'streaming'
 
@@ -45,17 +40,6 @@ export function StoreAssistant() {
   }, [isOpen, messages, status])
 
   useEffect(() => {
-    function handleAudioMessage(event: MessageEvent) {
-      if (event.source !== frameRef.current?.contentWindow || event.origin !== window.location.origin || !event.data || typeof event.data !== 'object') return
-      if (event.data.type === 'lisa:audio-error') setAudioNotice(event.data.reason === 'unsupported' ? 'Bu tarayıcı sesli okumayı desteklemiyor.' : 'Tarayıcı otomatik sesi engelledi. Yanıtı yeniden seslendir düğmesine bas.')
-      if (event.data.type === 'lisa:audio-warning') setAudioNotice('Türkçe ses bulunamadı; cihazın varsayılan sesi deneniyor.')
-      if (event.data.type === 'lisa:audio-status' && event.data.status === 'speaking') setAudioNotice('')
-    }
-    window.addEventListener('message', handleAudioMessage)
-    return () => window.removeEventListener('message', handleAudioMessage)
-  }, [])
-
-  useEffect(() => {
     if (!isOpen) return
     function handleKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === 'Escape') setIsOpen(false)
@@ -64,32 +48,9 @@ export function StoreAssistant() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isOpen])
 
-  useEffect(() => {
-    if (status !== 'ready' || !autoSpeak || !avatarReady) return
-    const lastAssistantMessage = [...messages].reverse().find((message) => message.role === 'assistant')
-    if (!lastAssistantMessage || lastSpokenId.current === lastAssistantMessage.id) return
-    const text = lastAssistantMessage.parts.filter((part) => part.type === 'text').map((part) => part.text).join(' ').trim()
-    if (!text) return
-    lastSpokenId.current = lastAssistantMessage.id
-    const message: LisaMessage = { type: 'lisa:speak', text: text.slice(0, 1500) }
-    frameRef.current?.contentWindow?.postMessage(message, window.location.origin)
-  }, [autoSpeak, avatarReady, messages, status])
-
-  function unlockAudio() {
-    if (avatarReady) frameRef.current?.contentWindow?.postMessage({ type: 'lisa:unlock' } satisfies LisaMessage, window.location.origin)
-  }
-
-  function speakResponse(text: string) {
-    if (avatarReady) {
-      unlockAudio()
-      frameRef.current?.contentWindow?.postMessage({ type: 'lisa:speak', text: text.slice(0, 1500) }, window.location.origin)
-    }
-  }
-
   function sendPrompt(value: string) {
     const text = value.trim()
     if (!text || isSending) return
-    unlockAudio()
     sendMessage({ text })
     setInput('')
   }
@@ -127,7 +88,6 @@ export function StoreAssistant() {
       if (transcript) sendPrompt(transcript)
     }
     recognitionRef.current = recognition
-    unlockAudio()
     setAudioNotice('Seni dinliyorum…')
     try {
       recognition.start()
@@ -156,19 +116,19 @@ export function StoreAssistant() {
       <header className="lisa-topbar">
         <div className="flex items-center gap-3">
           <span className="lisa-live-indicator" aria-hidden="true" />
-          <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-[#a1a1aa]">BANPAN Store Go · Canlı destek</p><h2 id="lisa-title" className="text-base font-bold text-white">LİSA ile konuş</h2></div>
+          <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-[#a1a1aa]">BANPAN Store Go · Canlı destek</p><h2 id="lisa-title" className="text-base font-bold text-white">Mağaza ekibiyle sohbet</h2></div>
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" aria-pressed={autoSpeak} onClick={() => { unlockAudio(); setAutoSpeak((value) => !value) }} className="lisa-toolbar-button"><Volume2 aria-hidden="true" /> <span>{autoSpeak ? 'Ses açık' : 'Ses kapalı'}</span></button>
-          <button type="button" aria-label="Lisa asistanını kapat" onClick={() => setIsOpen(false)} className="lisa-toolbar-button lisa-close-button"><X aria-hidden="true" /><span>Kapat</span></button>
-        </div>
+        <button type="button" aria-label="Lisa asistanını kapat" onClick={() => setIsOpen(false)} className="lisa-toolbar-button lisa-close-button"><X aria-hidden="true" /><span>Kapat</span></button>
       </header>
 
       <div className="lisa-workspace">
-        <section className="lisa-avatar-stage" aria-label="LİSA konuşan animasyonlu avatar">
-          <div className="lisa-avatar-heading"><Sparkles aria-hidden="true" /><span>Merhaba, ben Lisa</span></div>
-          <iframe ref={frameRef} title="Lisa konuşan avatar animasyonu" src="/lisa-avatar.html" onLoad={() => setAvatarReady(true)} className="lisa-avatar-frame" />
-          <p className="lisa-avatar-caption" aria-live="polite"><Mic2 aria-hidden="true" /> {audioNotice || 'Yanıtlar sesli okunur; tarayıcının ses ayarı etkilidir.'}</p>
+        <section className="lisa-avatar-stage" aria-label="Lisa ve mağaza ekibindeki iki karakter">
+          <div className="lisa-avatar-heading"><Sparkles aria-hidden="true" /><span>Lisa ve oyun ekibi</span></div>
+          <div className="lisa-character-lineup">
+            <iframe title="Lisa animasyonlu karakteri" src="/lisa-avatar.html" className="lisa-avatar-frame" />
+            <img className="lisa-support-duo" src="/images/store-support-duo.png" alt="Koyu saçlı ve gümüş saçlı iki kadın oyun karakteri" />
+          </div>
+          <p className="lisa-avatar-caption" aria-live="polite">Lisa yanıtları sessizce yazıyla gösterir.</p>
         </section>
 
         <section className="lisa-chat-panel" aria-label="Lisa ile sohbet">
@@ -176,11 +136,9 @@ export function StoreAssistant() {
           <div ref={conversationRef} role="log" aria-label="Lisa ve kullanıcı arasındaki konuşma" aria-live="polite" className="lisa-conversation">
             {messages.length === 0 && <div className="lisa-suggestions">{suggestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => sendPrompt(suggestion)} disabled={isSending}>{suggestion}<ArrowDown aria-hidden="true" /></button>)}</div>}
             {messages.map((message) => {
-              const responseText = message.parts.filter((part) => part.type === 'text').map((part) => part.text).join(' ')
               return <article key={message.id} className={`lisa-message ${message.role === 'user' ? 'lisa-message-user' : 'lisa-message-assistant'}`}>
                 <p className="lisa-message-label">{message.role === 'user' ? 'Sen' : 'LİSA'}</p>
                 <div className="lisa-message-bubble">{message.parts.map((part, index) => part.type === 'text' ? <span key={`${message.id}-${index}`} className="whitespace-pre-wrap">{part.text}</span> : null)}</div>
-                {message.role === 'assistant' && responseText && <button type="button" onClick={() => speakResponse(responseText)} className="lisa-replay-button"><Volume2 aria-hidden="true" /> Yanıtı seslendir</button>}
               </article>
             })}
             {isSending && <p role="status" className="lisa-typing"><span className="lisa-typing-dots" aria-hidden="true"><i /><i /><i /></span> Lisa yanıtını hazırlıyor…</p>}
