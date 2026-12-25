@@ -22,9 +22,9 @@ export default async function DeveloperSettingsPage() {
   const settings = settingsRows[0]
 
   return (
-    <main className="min-h-screen bg-[#f6f8f3] px-5 py-8 text-[#1d281d] sm:px-8">
+    <main className="developer-panel developer-settings-page min-h-screen px-5 py-8 sm:px-8">
       <div className="mx-auto max-w-3xl">
-        <div className="flex flex-wrap gap-4"><Link href="/developer/panel" className="text-sm font-semibold text-[#547447] hover:text-[#1d281d]">← Geliştirici hesap merkezi</Link><Link href="/publish" className="text-sm font-semibold text-[#547447] hover:text-[#1d281d]">Paket yükle</Link><Link href="/" className="text-sm font-semibold text-[#547447] hover:text-[#1d281d]">Mağaza ana sayfası</Link></div>
+        <div className="flex flex-wrap gap-4"><Link href="/developer/panel" className="text-sm font-semibold text-[#547447] hover:text-[#1d281d]">← Geliştirici hesap merkezi</Link><Link href="/publish" className="text-sm font-semibold text-[#547447] hover:text-[#1d281d]">Paket yükle</Link><Link href="/" className="text-sm font-semibold text-[#547447] hover:text-[#1d281d]">Mağaza ana sayfası</Link><Link href="/help" className="text-sm font-semibold text-[#547447] hover:text-[#1d281d]">Yardım merkezi</Link></div>
         <header className="mt-7 border-b border-[#dce8d7] pb-6">
           <p className="text-sm font-bold uppercase tracking-[.14em] text-[#547447]">BANPAN geliştirici merkezi</p>
           <h1 className="mt-2 text-3xl font-black tracking-[-.04em]">Geliştirici ayarları</h1>
