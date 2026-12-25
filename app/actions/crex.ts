@@ -1,9 +1,10 @@
 'use server'
 
+import { randomInt } from 'node:crypto'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { adminSettings, apps, crexEntitlements, crexFonts, crexLedger, crexPurchases, publishRequests, userContactDetails } from '@/lib/db/schema'
-import { and, eq, isNull, lte, or, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, lte, or, sql } from 'drizzle-orm'
 import { hasValidCrexContactDetails, isCrexAccountComplete } from '@/lib/crex-account'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
@@ -37,6 +38,25 @@ export async function registerCrexAccount(formData: FormData) {
   await db.insert(userContactDetails).values({ userId, phone, addressLine, city, country, crexAccountEnabled: true, updatedAt }).onConflictDoUpdate({ target: userContactDetails.userId, set: { phone, addressLine, city, country, crexAccountEnabled: true, updatedAt } })
   revalidatePath('/')
   revalidatePath('/crex')
+}
+
+export async function claimDailyCrex() {
+  const userId = await requireUser()
+  await requireCrexAccount(userId)
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`)
+    const [lastClaim] = await tx.select({ createdAt: crexLedger.createdAt }).from(crexLedger).where(and(eq(crexLedger.userId, userId), eq(crexLedger.reason, 'daily_claim'))).orderBy(desc(crexLedger.createdAt)).limit(1)
+    const now = new Date()
+    const availableAt = lastClaim ? new Date(lastClaim.createdAt.getTime() + 12 * 60 * 60 * 1000) : now
+    if (availableAt > now) return { claimed: false as const, availableAt: availableAt.toISOString() }
+    const amount = randomInt(3, 10001)
+    const referenceId = crypto.randomUUID()
+    await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount, reason: 'daily_claim', referenceId })
+    const [wallet] = await tx.select({ balance: sql<number>`coalesce(sum(${crexLedger.amount}), 0)::int` }).from(crexLedger).where(eq(crexLedger.userId, userId))
+    return { claimed: true as const, amount, balance: Number(wallet?.balance ?? 0), availableAt: new Date(now.getTime() + 12 * 60 * 60 * 1000).toISOString() }
+  })
+  revalidatePath('/')
+  return result
 }
 
 export async function getCrexBalance() {

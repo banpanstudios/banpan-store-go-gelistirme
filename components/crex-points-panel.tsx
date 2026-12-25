@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ArrowDownLeft, ArrowUpRight, Coins, ExternalLink } from 'lucide-react'
 import { CrexAccountEnrollment } from '@/components/crex-account-enrollment'
+import { DailyCrexClaim } from '@/components/daily-crex-claim'
 import type { CrexContactDetails } from '@/lib/crex-account'
 
 type CrexTransaction = { id: string; amount: number; reason: string; createdAt: Date }
@@ -18,6 +19,7 @@ type CrexPointsPanelProps = {
 const transactionLabels: Record<string, string> = {
   download_reward: 'Uygulama indirme ödülü',
   purchase_reward: 'Satın alma ödülü',
+  daily_claim: '12 saatlik Crex ödülü',
   app_purchase: 'Uygulama satın alımı',
   font_purchase: 'Yazı tipi satın alımı',
 }
@@ -43,6 +45,7 @@ export function CrexPointsPanel({ balance, downloadReward, purchaseReward, trans
       </div>
 
       {!crexAccountReady ? <CrexAccountEnrollment contactDetails={contactDetails} /> : <>
+        <DailyCrexClaim />
         <div className="mt-6 grid gap-5 xl:grid-cols-[.8fr_1.2fr]">
           {cardEnabled ? <article className="relative isolate overflow-hidden rounded-[1.6rem] border border-cyan-100/20 bg-gradient-to-br from-[#123c52] via-[#0d2234] to-[#171527] p-5 shadow-[0_22px_55px_-25px_rgba(34,211,238,.45)] sm:p-6">
             <div className="absolute -right-12 -top-16 -z-10 size-48 rounded-full border-[24px] border-cyan-100/10" aria-hidden="true" />
