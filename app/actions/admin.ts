@@ -10,6 +10,7 @@ import { revalidatePath } from 'next/cache'
 import { verifyAdminChallenge } from '@/lib/admin-captcha'
 import { calculatePackageSha256, verifyPackageArtifact } from '@/lib/package-validation'
 import { verifyDeveloperPackageSignature } from '@/lib/package-signing'
+import { sendPushNotices } from '@/lib/web-push'
 
 const COOKIE_NAME = 'storego-admin'
 const ADMIN_SESSION_VALUE = 'storego-admin-session-v2'
@@ -270,6 +271,11 @@ export async function sendAdminMessage(formData: FormData) {
     : await db.select({ id: user.id }).from(user).where(eq(user.id, recipient)).limit(1)
   if (!recipients.length) throw new Error('Alıcı hesap bulunamadı.')
   await db.insert(storeNotifications).values(recipients.map((target) => ({ id: crypto.randomUUID(), userId: target.id, senderId: 'storego-admin', kind, title, body })))
+  try {
+    await sendPushNotices(recipients.map((target) => ({ userId: target.id, title, body })))
+  } catch {
+    // The in-app inbox remains authoritative if an external push service is temporarily unavailable.
+  }
   revalidatePath('/')
   revalidatePath('/admin')
 }
