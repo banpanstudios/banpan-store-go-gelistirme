@@ -8,6 +8,7 @@ import { eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { isAccountRestricted } from '@/lib/account-access'
+import { hasValidCrexContactDetails } from '@/lib/crex-account'
 
 async function getUserId() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -20,6 +21,7 @@ export async function updateUserSettings(input: { twoFactorEnabled?: boolean; pa
   const userId = await getUserId()
   const current = await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1)
   if (input.animationSpeed && !['slow', 'normal', 'fast'].includes(input.animationSpeed)) throw new Error('Animasyon hızı seçimi geçersiz.')
+  if (input.theme && !['system', 'white', 'dark', 'light'].includes(input.theme) && !/^personal:#[0-9a-fA-F]{6}$/.test(input.theme)) throw new Error('Mağaza görünümü seçimi geçersiz.')
   const values = { userId, twoFactorEnabled: input.twoFactorEnabled ?? current[0]?.twoFactorEnabled ?? false, passkeysEnabled: input.passkeysEnabled ?? current[0]?.passkeysEnabled ?? false, notificationsEnabled: input.notificationsEnabled ?? current[0]?.notificationsEnabled ?? true, defenderEnabled: input.defenderEnabled ?? current[0]?.defenderEnabled ?? true, language: input.language ?? current[0]?.language ?? 'tr', theme: input.theme ?? current[0]?.theme ?? 'system', animationSpeed: input.animationSpeed ?? current[0]?.animationSpeed ?? 'normal', updatedAt: new Date() }
   if (current[0]) await db.update(userSettings).set(values).where(eq(userSettings.userId, userId))
   else await db.insert(userSettings).values(values)
@@ -76,9 +78,13 @@ export async function saveUserContactDetails(formData: FormData) {
   const country = String(formData.get('country') ?? '').trim()
   if (phone.length > 40 || addressLine.length > 180 || city.length > 100 || country.length > 100) throw new Error('İletişim bilgileri izin verilen uzunluğu aşıyor.')
   if (phone && !/^[+()\d\s.-]{6,40}$/.test(phone)) throw new Error('Telefon numarasını kontrol et.')
-  const values = { userId, phone, addressLine, city, country, updatedAt: new Date() }
-  await db.insert(userContactDetails).values(values).onConflictDoUpdate({ target: userContactDetails.userId, set: { phone, addressLine, city, country, updatedAt: values.updatedAt } })
+  const [current] = await db.select({ crexAccountEnabled: userContactDetails.crexAccountEnabled }).from(userContactDetails).where(eq(userContactDetails.userId, userId)).limit(1)
+  const crexAccountEnabled = current?.crexAccountEnabled === true && hasValidCrexContactDetails({ phone, addressLine, city, country })
+  const updatedAt = new Date()
+  const values = { userId, phone, addressLine, city, country, crexAccountEnabled, updatedAt }
+  await db.insert(userContactDetails).values(values).onConflictDoUpdate({ target: userContactDetails.userId, set: { phone, addressLine, city, country, crexAccountEnabled, updatedAt } })
   revalidatePath('/')
+  revalidatePath('/crex')
 }
 
 export async function saveDeveloperSigningPublicKey(formData: FormData) {

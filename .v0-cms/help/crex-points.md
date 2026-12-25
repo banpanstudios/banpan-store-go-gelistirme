@@ -13,6 +13,10 @@ featured: false
 
 Crex, mağazanın uygulama içi ödül ve puan özelliklerinde kullanılan mağaza puanıdır. Kazanım ve kullanım koşulları, ilgili görev veya ürün ekranında belirtilir. Kampanya koşulları değişebileceğinden işlem yapmadan önce ekrandaki güncel açıklamayı oku.
 
+## Crex hesabı nasıl açılır?
+
+Crex puanı kazanmak veya harcamak için önce Crex hesabını etkinleştirmen gerekir. Profil ve ayarlardaki Crex alanından telefon numaranı, ülkeni, şehir/bölgeni ve adres bölgeni gir. Ülke ve bölge bilgisi uygun kampanya ve mağaza koşullarını göstermek için kullanılır. Güvenliğin için açık adres, sokak veya kapı numarası paylaşma.
+
 ## Puanları nerede görürüm?
 
 Hesabına giriş yaptıktan sonra mağazadaki Crex alanını veya profilindeki puan panelini aç. İşlemin görünmesi hemen gerçekleşmeyebilir; önce ilgili görev veya ödülün tamamlandığını ve hesabının doğru olduğunu kontrol et.

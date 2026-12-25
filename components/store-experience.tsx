@@ -12,7 +12,8 @@ export function StoreExperience({ children }: { children: ReactNode }) {
   const [launching, setLaunching] = useState(true)
   const [storeTheme, setStoreTheme] = useState('dark')
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
-  const showQuickLinks = !['/sign-in', '/sign-up', '/admin/login', '/developer/login'].includes(pathname) && !pathname.startsWith('/admin')
+  const showQuickLinks = !['/sign-in', '/sign-up', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
+  const showAssistant = !['/sign-in', '/sign-up', '/admin/login', '/developer/login', '/developer'].includes(pathname)
 
   useEffect(() => {
     setLaunching(true)
@@ -22,7 +23,7 @@ export function StoreExperience({ children }: { children: ReactNode }) {
 
   return <>
     <div className={`store-theme-${storeTheme}`} data-store-theme={storeTheme}>{children}</div>
-    <StoreAssistant />
+    {showAssistant && <StoreAssistant />}
     {showQuickLinks && <nav aria-label="Hızlı mağaza bağlantıları" className="store-quick-links">
       <Link href="/" aria-label="Ana sayfaya dön"><House aria-hidden="true" /> <span>Ana sayfa</span></Link>
       <Link href="/apps" aria-label="Uygulama mağazasına dön"><ArrowUpRight aria-hidden="true" /> <span>Mağaza</span></Link>
@@ -38,7 +39,10 @@ export function StoreExperience({ children }: { children: ReactNode }) {
       <div className="store-launch-content">
         <RingLoader size={104} className="store-launch-ring" />
         <p className="store-launch-title">BANPAN Store Go</p>
-        <p className="store-launch-caption">{pathname === '/' ? 'Mağaza hazırlanıyor' : 'Sayfa açılıyor'}</p>
+        <p className="store-launch-caption">ThinKing · sürekli düşünüyor</p>
+        <div className="store-launch-thoughts" aria-label="Kullanıcı ve giriş işlemleri · BANPAN Store Go · Her zaman daha ileri · Evreni Anlamak">
+          <span>Kullanıcı ve giriş işlemleri</span><span>BANPAN Store Go</span><span>Her zaman daha ileri</span><span>Evreni Anlamak</span>
+        </div>
       </div>
     </div>}
   </>

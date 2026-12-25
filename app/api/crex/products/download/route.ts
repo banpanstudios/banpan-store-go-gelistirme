@@ -1,15 +1,18 @@
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { crexEntitlements, crexFonts } from '@/lib/db/schema'
+import { crexEntitlements, crexFonts, userContactDetails } from '@/lib/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
 import { isAccountRestricted } from '@/lib/account-access'
+import { isCrexAccountComplete } from '@/lib/crex-account'
 
 export async function GET(request: NextRequest) {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) return NextResponse.json({ error: 'Oturum açman gerekiyor.' }, { status: 401 })
   if (await isAccountRestricted(session.user.id)) return NextResponse.json({ error: 'Hesap kısıtlı olduğu için bu dosya indirilemiyor.' }, { status: 403 })
+  const [contactDetails] = await db.select({ crexAccountEnabled: userContactDetails.crexAccountEnabled, phone: userContactDetails.phone, addressLine: userContactDetails.addressLine, city: userContactDetails.city, country: userContactDetails.country }).from(userContactDetails).where(eq(userContactDetails.userId, session.user.id)).limit(1)
+  if (!isCrexAccountComplete(contactDetails)) return NextResponse.json({ error: 'Crex ürünü indirmek için Crex hesabını tamamlamalısın.' }, { status: 403 })
 
   const productId = request.nextUrl.searchParams.get('id')
   if (!productId || productId.length > 100) return NextResponse.json({ error: 'Ürün bulunamadı.' }, { status: 400 })

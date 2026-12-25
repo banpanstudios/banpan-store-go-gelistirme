@@ -13,6 +13,8 @@ type AdminSettings = {
   supportPhone: string
   supportEmail: string
   storeAnnouncement: string
+  storeAccent: string
+  loginMessage: string
   crexCardEnabled: boolean
   crexAdsEnabled: boolean
   animationsEnabled: boolean
@@ -55,6 +57,8 @@ export function AdminSettingsCard({ settings }: { settings: AdminSettings }) {
             <SettingsField label="Destek e-postası"><input name="supportEmail" type="email" maxLength={254} defaultValue={settings.supportEmail} className="admin-input h-11 rounded-xl border px-3 font-normal" /></SettingsField>
             <SettingsField label="Destek telefonu"><input name="supportPhone" type="tel" maxLength={40} defaultValue={settings.supportPhone} className="admin-input h-11 rounded-xl border px-3 font-normal" /></SettingsField>
             <SettingsField label="Mağaza duyurusu"><input name="storeAnnouncement" maxLength={180} defaultValue={settings.storeAnnouncement} className="admin-input h-11 rounded-xl border px-3 font-normal" /></SettingsField>
+            <SettingsField label="Mağazanın varsayılan vurgu rengi" hint="Kullanıcılar kişisel renklerini profil ayarlarından seçebilir."><input name="storeAccent" type="color" required pattern="#[0-9a-fA-F]{6}" defaultValue={settings.storeAccent} className="admin-input h-11 w-full rounded-xl border p-1.5" /></SettingsField>
+            <SettingsField label="Giriş ekranı mesajı" hint="Giriş ve kayıt sayfalarında görünür."><input name="loginMessage" required minLength={4} maxLength={120} defaultValue={settings.loginMessage} className="admin-input h-11 rounded-xl border px-3 font-normal" /></SettingsField>
           </div>
         </div>
         <div hidden={activePage !== 'accounts'} className="grid gap-5">
