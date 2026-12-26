@@ -28,7 +28,7 @@ export default async function DeveloperSettingsPage() {
         <header className="mt-7 border-b border-[#dce8d7] pb-6">
           <p className="text-sm font-bold uppercase tracking-[.14em] text-[#547447]">BANPAN geliştirici merkezi</p>
           <h1 className="mt-2 text-3xl font-black tracking-[-.04em]">Geliştirici ayarları</h1>
-          <p className="mt-2 text-sm leading-6 text-[#667263]">Yayıncı profilini ve geliştirici hesabının tercihlerini buradan yönet.</p>
+          <p className="mt-2 text-sm leading-6 text-[#667263]">Halka nasıl gözükmek istiyorsanız öyle doldurun. Merak etmeyin daha fazla şey ekleyeceğiz :)</p>
         </header>
 
         <section className="mt-7 rounded-[2rem] border border-[#dce8d7] bg-white p-6 sm:p-8">
