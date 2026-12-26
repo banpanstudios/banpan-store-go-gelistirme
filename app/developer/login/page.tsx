@@ -15,7 +15,7 @@ export default function DeveloperLoginPage() {
           <h1 className="text-4xl font-black tracking-[-.055em] text-[#111319] sm:text-5xl">DeveLoper Grişine Hoş Geldiniz</h1>
           <p className="mt-3 text-sm font-medium leading-6 text-[#686c74]">Oturum açtığınız hesabı kullanın aynı zamanda şifresini. | ! Dikkat: Hesabınız kişisel hesab yerine geliştirici hesabı olur. Lütfen yeni hesap açmayı tercih edin. *Önerilir.</p>
           <div className="mt-7 rounded-[1.75rem] border border-[#e5e4e1] bg-white p-6 shadow-[0_24px_70px_-45px_rgba(23,25,29,.32)] sm:p-8"><AuthForm mode="sign-in" redirectTo="/developer/panel" /></div>
-          <p className="mt-6 text-center text-sm text-[#686c74]">Henüz başvurmadın mı? <Link href="/developer" className="font-bold text-[#d52d3e] underline underline-offset-4">Geliştirici ol</Link></p>
+          <p className="mt-6 text-center text-sm text-[#686c74]">Henüz başvurmadınız mı? <Link href="/developer" className="font-bold text-[#d52d3e] underline underline-offset-4">Geliştirici ol</Link></p>
         </div>
       </section>
     </main>
