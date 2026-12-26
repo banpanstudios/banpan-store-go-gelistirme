@@ -1,6 +1,8 @@
 import 'server-only'
 
 import Link from 'next/link'
+import { Coins, Gamepad2, House, LayoutGrid, Search, X } from 'lucide-react'
+import { PlayAppRow } from '@/components/play/play-app'
 
 export type StoreCatalogApp = {
   id: string
@@ -13,11 +15,130 @@ export type StoreCatalogApp = {
   reviewCount: number
 }
 
-const categories = ['Üretkenlik', 'Verimlilik', 'Tasarım', 'İletişim', 'İş', 'Eğitim', 'Finans', 'Sağlık', 'Fotoğraf', 'Video', 'Müzik', 'Oyun', 'Spor', 'Alışveriş', 'Seyahat', 'Geliştirici araçları', 'Yapay zeka', 'Güvenlik', 'Sosyal', 'Haberler', 'Eğlence', 'Yaşam tarzı', 'Aile', 'Diğer']
+const brandLogo = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-Ea4zavAJYnAeQUnHKxVflyQ0G7jQqI.png'
 
 export function StoreCatalogPage({ title, description, apps, query = '', category = '', gamesOnly = false }: { title: string; description: string; apps: StoreCatalogApp[]; query?: string; category?: string; gamesOnly?: boolean }) {
-  const categoryOptions = [...new Set([...categories, ...apps.map((app) => app.category)])]
-  const matching = apps.filter((app) => (!gamesOnly || app.category.toLocaleLowerCase('tr-TR') === 'oyun') && (!category || app.category === category) && `${app.name} ${app.category} ${app.description} ${app.developerName}`.toLocaleLowerCase('tr-TR').includes(query.toLocaleLowerCase('tr-TR')))
+  const basePath = gamesOnly ? '/games' : '/apps'
+  const trimmedQuery = query.trim()
+  const normalizedQuery = trimmedQuery.toLocaleLowerCase('tr-TR')
+  const scopedApps = apps.filter((app) => !gamesOnly || app.category.toLocaleLowerCase('tr-TR') === 'oyun')
+  const availableCategories = Array.from(new Set(scopedApps.map((app) => app.category)))
+  const activeCategory = availableCategories.includes(category) ? category : ''
+  const matching = scopedApps.filter((app) => (!activeCategory || app.category === activeCategory) && `${app.name} ${app.category} ${app.description} ${app.developerName}`.toLocaleLowerCase('tr-TR').includes(normalizedQuery))
 
-  return <main className="min-h-screen bg-[#f7f9fc] text-[#172033]"><header className="border-b border-[#e1e6ee] bg-white"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4"><Link href="/" className="text-lg font-black tracking-tight">BANPAN <span className="font-medium text-[#65748a]">Store Go</span></Link><nav aria-label="Mağaza sayfaları" className="flex flex-wrap items-center gap-2 text-sm font-semibold"><Link href="/" className="rounded-lg px-3 py-2 text-[#607087] hover:bg-[#f3f7ff]">Ana sayfa</Link><Link href="/apps" aria-current={!gamesOnly ? 'page' : undefined} className={`rounded-lg px-3 py-2 ${!gamesOnly ? 'bg-[#eaf2ff] text-[#1769e0]' : 'text-[#607087] hover:bg-[#f3f7ff]'}`}>Uygulamalar</Link><Link href="/games" aria-current={gamesOnly ? 'page' : undefined} className={`rounded-lg px-3 py-2 ${gamesOnly ? 'bg-[#eaf2ff] text-[#1769e0]' : 'text-[#607087] hover:bg-[#f3f7ff]'}`}>Oyunlar</Link><Link href="/notifications" className="rounded-lg px-3 py-2 text-[#607087] hover:bg-[#f3f7ff]">Mağaza bildirimleri</Link></nav></div></header><section className="mx-auto max-w-6xl px-5 py-10 sm:py-14"><p className="text-sm font-bold uppercase tracking-[.15em] text-[#1769e0]">BANPAN Store Go</p><div className="mt-3 flex flex-wrap items-end justify-between gap-5"><div><h1 className="text-4xl font-black tracking-tight sm:text-5xl">{title}</h1><p className="mt-3 max-w-2xl leading-7 text-[#607087]">{description}</p></div><form action={gamesOnly ? '/games' : '/apps'} method="get" className="flex w-full max-w-2xl flex-wrap gap-2"><label htmlFor="store-search" className="sr-only">Mağazada ara</label><input id="store-search" name="q" defaultValue={query} placeholder="Uygulama veya geliştirici ara" className="h-11 min-w-0 flex-1 rounded-xl border border-[#dce2eb] bg-white px-4 text-sm outline-none focus:border-[#1769e0] focus:ring-2 focus:ring-[#1769e0]/15" />{!gamesOnly && <><label htmlFor="store-category" className="sr-only">Kategoriye göre filtrele</label><select id="store-category" name="category" defaultValue={category} className="h-11 min-w-44 rounded-xl border border-[#dce2eb] bg-white px-3 text-sm outline-none focus:border-[#1769e0] focus:ring-2 focus:ring-[#1769e0]/15"><option value="">Tüm kategoriler</option>{categoryOptions.map((item) => <option value={item} key={item}>{item}</option>)}</select></>}<button className="rounded-xl bg-[#1769e0] px-4 text-sm font-bold text-white">Ara</button></form></div><p className="mt-8 text-sm font-semibold text-[#68768a]">{matching.length} yayınlanmış {gamesOnly ? 'oyun' : 'uygulama'}</p>{matching.length ? <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{matching.map((app) => <article key={app.id} className="rounded-2xl border border-[#e5e9f0] bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"><div className="flex items-start gap-3"><span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#eaf2ff] text-xl font-black text-[#1769e0]">{app.name.slice(0, 1).toLocaleUpperCase('tr-TR')}</span><div className="min-w-0"><h2 className="truncate text-lg font-extrabold">{app.name}</h2><p className="mt-1 text-xs font-semibold text-[#1769e0]">{app.category}</p></div></div><p className="mt-4 min-h-12 text-sm leading-6 text-[#607087]">{app.description}</p><p className="mt-4 border-t border-[#edf0f4] pt-3 text-xs text-[#7e8a9b]">Yayıncı: <span className="font-semibold text-[#46556d]">{app.developerName}</span></p><div className="mt-3 flex items-center gap-4 text-xs font-semibold text-[#68768a]"><span>{app.downloadCount.toLocaleString('tr-TR')} indirme</span><span>{app.reviewCount.toLocaleString('tr-TR')} yorum</span></div><Link href={`/apps/${app.slug}`} className="mt-4 inline-flex rounded-lg bg-[#172033] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#263957] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1769e0]">Önizle ve ayrıntılar</Link></article>)}</div> : <div className="mt-5 rounded-2xl border border-dashed border-[#cbd4e1] bg-white p-8"><h2 className="text-lg font-bold">{query ? 'Aramana uygun yayın bulunamadı' : gamesOnly ? 'Henüz yayınlanmış oyun yok' : 'Henüz yayınlanmış uygulama yok'}</h2><p className="mt-2 max-w-xl text-sm leading-6 text-[#607087]">{query ? 'Arama terimini değiştirip yeniden deneyebilirsin.' : 'Yönetici onayından geçen uygulamalar bu sayfada listelenir.'}</p><Link href="/" className="mt-4 inline-flex text-sm font-bold text-[#1769e0]">Mağaza ana sayfasına dön</Link></div>}</section></main>
+  function chipHref(nextCategory: string) {
+    const params = new URLSearchParams()
+    if (trimmedQuery) params.set('q', trimmedQuery)
+    if (nextCategory) params.set('category', nextCategory)
+    const search = params.toString()
+    return search ? `${basePath}?${search}` : basePath
+  }
+
+  return (
+    <main className="play-root">
+      <header className="play-topbar">
+        <div className="play-topbar-inner">
+          <Link href="/" className="play-logo" aria-label="BANPAN Store Go ana sayfa">
+            <img src={brandLogo} alt="" width={36} height={36} />
+            <span>BANPAN <span className="play-logo-dim">Store</span></span>
+          </Link>
+          <form action={basePath} method="get" role="search" className="play-search play-search-desktop">
+            <Search aria-hidden="true" />
+            <label htmlFor="store-catalog-search" className="sr-only">Mağazada ara</label>
+            <input id="store-catalog-search" type="text" name="q" defaultValue={query} placeholder="Uygulama ve oyun ara" enterKeyHint="search" />
+            {activeCategory ? <input type="hidden" name="category" value={activeCategory} /> : null}
+            {trimmedQuery ? (
+              <Link href={chipHref(activeCategory)} className="play-search-clear" aria-label="Aramayı temizle">
+                <X aria-hidden="true" />
+              </Link>
+            ) : null}
+          </form>
+          <div className="play-topbar-actions">
+            <Link href="/sign-in" className="play-btn play-btn-outline">Giriş yap</Link>
+          </div>
+        </div>
+      </header>
+
+      <div className="play-frame">
+        <aside className="play-rail" aria-label="Mağaza menüsü">
+          <nav aria-label="Mağaza bölümleri">
+            <Link href="/" className="play-rail-link"><House aria-hidden="true" /> Ana sayfa</Link>
+            <Link href="/games" aria-current={gamesOnly ? 'page' : undefined} className={`play-rail-link${gamesOnly ? ' is-active' : ''}`}><Gamepad2 aria-hidden="true" /> Oyunlar</Link>
+            <Link href="/apps" aria-current={!gamesOnly ? 'page' : undefined} className={`play-rail-link${!gamesOnly ? ' is-active' : ''}`}><LayoutGrid aria-hidden="true" /> Uygulamalar</Link>
+            <Link href="/crex" className="play-rail-link"><Coins aria-hidden="true" /> Crex mağazası</Link>
+          </nav>
+          <p className="play-rail-note">BANPAN Store Go<br />BANPAN Corporation markası</p>
+        </aside>
+
+        <div className="play-content">
+          <form action={basePath} method="get" role="search" className="play-search play-search-mobile">
+            <Search aria-hidden="true" />
+            <label htmlFor="store-catalog-search-mobile" className="sr-only">Mağazada ara</label>
+            <input id="store-catalog-search-mobile" type="text" name="q" defaultValue={query} placeholder="Uygulama ve oyun ara" enterKeyHint="search" />
+            {activeCategory ? <input type="hidden" name="category" value={activeCategory} /> : null}
+            <button type="submit" className="play-search-clear" aria-label="Ara">
+              <Search aria-hidden="true" />
+            </button>
+          </form>
+
+          <header>
+            <h1 className="play-title">{title}</h1>
+            <p className="play-sub max-w-2xl">{description}</p>
+          </header>
+
+          {!gamesOnly && availableCategories.length > 0 ? (
+            <nav aria-label="Kategoriler" className="play-chips mt-5">
+              <Link href={chipHref('')} aria-current={!activeCategory ? 'page' : undefined} className={`play-chip play-chip-link${!activeCategory ? ' is-active' : ''}`}>Tümü</Link>
+              {availableCategories.map((item) => (
+                <Link key={item} href={chipHref(item)} aria-current={activeCategory === item ? 'page' : undefined} className={`play-chip play-chip-link${activeCategory === item ? ' is-active' : ''}`}>{item}</Link>
+              ))}
+            </nav>
+          ) : null}
+
+          <p className="play-sub mt-5" role="status">{matching.length} uygulama{trimmedQuery ? ` · “${trimmedQuery}”` : ''}</p>
+
+          {matching.length === 0 ? (
+            <div className="play-empty mt-3">
+              <b>Sonuç bulunamadı</b>
+              Farklı bir anahtar kelime ya da kategori dene.
+            </div>
+          ) : (
+            <div className="play-list mt-2">
+              {matching.map((app) => (
+                <PlayAppRow key={app.id} app={app} action={<Link href={`/apps/${app.slug}`} className="play-btn play-btn-outline">İncele</Link>} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <nav className="play-bottomnav" aria-label="Mağaza bölümleri">
+        <Link href="/" className="play-bottom-link">
+          <span className="play-bottom-icon"><House aria-hidden="true" /></span> Ana sayfa
+        </Link>
+        <Link href="/games" aria-current={gamesOnly ? 'page' : undefined} className={`play-bottom-link${gamesOnly ? ' is-active' : ''}`}>
+          <span className="play-bottom-icon"><Gamepad2 aria-hidden="true" /></span> Oyunlar
+        </Link>
+        <Link href="/apps" aria-current={!gamesOnly ? 'page' : undefined} className={`play-bottom-link${!gamesOnly ? ' is-active' : ''}`}>
+          <span className="play-bottom-icon"><LayoutGrid aria-hidden="true" /></span> Uygulamalar
+        </Link>
+        <Link href="/crex" className="play-bottom-link">
+          <span className="play-bottom-icon"><Coins aria-hidden="true" /></span> Crex
+        </Link>
+      </nav>
+
+      <footer className="play-footer">
+        <div className="play-footer-inner">
+          <p>© 2026 BANPAN Corporation · BANPAN Store Go</p>
+          <nav aria-label="Alt bağlantılar" className="play-footer-links">
+            <Link href="/apps">Uygulamalar</Link>
+            <Link href="/games">Oyunlar</Link>
+            <Link href="/crex">Crex mağazası</Link>
+            <Link href="/help">Yardım</Link>
+            <Link href="/rules">Kurallar</Link>
+          </nav>
+        </div>
+      </footer>
+    </main>
+  )
 }

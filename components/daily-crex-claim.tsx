@@ -32,10 +32,10 @@ export function DailyCrexClaim() {
   }
 
   const coolingDown = Boolean(availableAt && new Date(availableAt).getTime() > Date.now())
-  return <div className="mt-5 flex flex-wrap items-center gap-3">
-    <button type="button" onClick={claim} disabled={busy || coolingDown} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#08090b] px-4 text-sm font-bold text-white ring-1 ring-white/15 disabled:cursor-not-allowed disabled:opacity-50">
+  return <div className="mt-3 flex flex-wrap items-center gap-3">
+    <button type="button" onClick={claim} disabled={busy || coolingDown} className="play-btn disabled:cursor-not-allowed">
       <Coins aria-hidden="true" className="size-4" />{busy ? 'Ödül alınıyor…' : coolingDown ? 'Günlük ödül alındı' : 'Günlük Crex ödülünü al'}
     </button>
-    <p role="status" aria-live="polite" className="text-xs leading-5 text-zinc-400">{notice || 'Her 12 saatte bir rastgele 3–100 Crex kazan.'}</p>
+    <p role="status" aria-live="polite" className="text-xs leading-5" style={{ color: 'var(--play-muted)' }}>{notice || 'Her 12 saatte bir rastgele 3–100 Crex kazan.'}</p>
   </div>
 }
