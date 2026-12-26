@@ -75,10 +75,10 @@ export function AuthenticatorPasswordReset() {
         <p className="inline-flex items-center gap-2 rounded-full border border-[#f1d4d7] bg-white px-3 py-1.5 text-[10px] font-extrabold tracking-[.16em] text-[#c52b3a]">
           <span aria-hidden="true" className="size-1.5 rounded-full bg-[#ed3447]" /> HESAP KURTARMA
         </p>
-        <h1 className="mt-5 text-3xl font-black tracking-[-.05em]">Parolanı sıfırla</h1>
+        <h1 className="mt-5 text-3xl font-black tracking-[-.05em]">Unutulan şifreyi sıfırlayın.</h1>
         {complete ? (
           <div className="mt-5" role="status">
-            <p className="text-sm leading-6 text-[#555b65]">Parolan güncellendi. Yeni parolanla güvenli biçimde giriş yapabilirsin.</p>
+            <p className="text-sm leading-6 text-[#555b65]">Başarılı şekilde tamamlanmıştır. Lütfen yeni şifreniz ile giriş yaparak kontrol ediniz.</p>
             <Link href="/sign-in" className="mt-6 flex h-12 items-center justify-center rounded-xl bg-[#ed3447] text-sm font-extrabold text-white transition hover:bg-[#d52d3e]">Giriş sayfasına dön</Link>
           </div>
         ) : token ? (

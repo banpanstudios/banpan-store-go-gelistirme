@@ -272,7 +272,7 @@ export function PlayStore({ user, apps, publishedApps, query, onQueryChange, cat
               {visibleApps.length === 0 ? (
                 <div className="play-empty">
                   <b>Sonuç bulunamadı</b>
-                  Farklı bir anahtar kelime ya da kategori dene.
+                  İsteğinize sonuç bulamadık. Başka arama yapın.
                 </div>
               ) : (
                 <div className="play-list">
@@ -290,9 +290,9 @@ export function PlayStore({ user, apps, publishedApps, query, onQueryChange, cat
                 <section className="play-section" aria-labelledby="play-empty-title">
                   <div className="play-empty">
                     <b id="play-empty-title">Mağazada henüz yayınlanmış uygulama yok</b>
-                    İlk uygulamanı yayınlayarak mağazanın ilk yapımcısı ol.
+                    Uygulamanızı yayınlamak için Geliştirici hesabı açın. 
                     <div className="mt-4 flex justify-center">
-                      <button type="button" className="play-btn" onClick={onCreateApp}>Uygulama yayınla</button>
+                      <button type="button" className="play-btn" onClick={onCreateApp}>Uygulama yayınlayın</button>
                     </div>
                   </div>
                 </section>

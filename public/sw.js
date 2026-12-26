@@ -1,5 +1,5 @@
 self.addEventListener('push', (event) => {
-  let notice = { title: 'BANPAN Store Go', body: 'Yeni bir bildiriminiz var.', url: '/' }
+  let notice = { title: 'BANPAN Store Go', body: 'Hey yeni bir bildirimin var. Merak etmiyormusun?', url: '/' }
   try {
     if (event.data) notice = { ...notice, ...event.data.json() }
   } catch {}

@@ -14,7 +14,7 @@ export function AppCrexActions({ appId, packageAvailable, price, purchased, isOw
     startTransition(async () => {
       try {
         const result = await buyAppWithCrex(appId)
-        setMessage(result.purchaseReward > 0 ? `Satın alma tamamlandı. +${result.purchaseReward} Crex kazandın.` : 'Satın alma tamamlandı.')
+        setMessage(result.purchaseReward > 0 ? `Satın alma tamamlandı. +${result.purchaseReward} Opss şuanda puan kazanılamıyor` : 'Satın alma tamamlandı.')
         window.location.reload()
       } catch (error) {
         setMessage(error instanceof Error ? error.message : 'Satın alma tamamlanamadı.')

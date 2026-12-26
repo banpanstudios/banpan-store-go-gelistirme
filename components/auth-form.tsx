@@ -82,11 +82,11 @@ export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-u
             <input id="auth-name" name="name" autoComplete="name" required className={inputClassName} placeholder="Adınızı ve soyadınızı yazın" />
           </label>
           <div className="grid gap-4 rounded-2xl border border-[#dce3ed] bg-[#f7f9fc] p-4 sm:grid-cols-2">
-            <p className="text-xs leading-5 text-[#536178] sm:col-span-2">İletişim ve bölge bilgileri isteğe bağlıdır. Açık adres verme; yalnızca mahalle/ilçe düzeyinde bilgi paylaş. Bu bilgiler hesabına özel kalır ve yönetici panelinde gösterilmez.</p>
-            <label htmlFor="auth-phone" className="grid gap-2 text-sm font-extrabold text-[#101827]">Telefon (isteğe bağlı)<input id="auth-phone" name="phone" type="tel" autoComplete="tel" maxLength={40} className={inputClassName} placeholder="+90 5xx xxx xx xx" /></label>
-            <label htmlFor="auth-country" className="grid gap-2 text-sm font-extrabold text-[#101827]">Ülke (isteğe bağlı)<input id="auth-country" name="country" autoComplete="country-name" maxLength={100} className={inputClassName} placeholder="Türkiye" /></label>
-            <label htmlFor="auth-city" className="grid gap-2 text-sm font-extrabold text-[#101827]">Şehir / ilçe (isteğe bağlı)<input id="auth-city" name="city" autoComplete="address-level2" maxLength={100} className={inputClassName} placeholder="İl ve ilçe" /></label>
-            <label htmlFor="auth-address" className="grid gap-2 text-sm font-extrabold text-[#101827]">Adres bilgisi (isteğe bağlı)<input id="auth-address" name="addressLine" autoComplete="address-line1" maxLength={180} className={inputClassName} placeholder="Mahalle veya bölge; kapı numarası yazma" /></label>
+            <p className="text-xs leading-5 text-[#536178] sm:col-span-2">Hesabınıza bazı bilgiler ekleyin. Bu bilgiler puanlar ve iletişim için kullanılacaktır. Telefon numaranız hariç.</p>
+            <label htmlFor="auth-phone" className="grid gap-2 text-sm font-extrabold text-[#101827]">Telefon<input id="auth-phone" name="phone" type="tel" autoComplete="tel" maxLength={40} className={inputClassName} placeholder="+90 5xx xxx xx xx" /></label>
+            <label htmlFor="auth-country" className="grid gap-2 text-sm font-extrabold text-[#101827]">Ülke <input id="auth-country" name="country" autoComplete="country-name" maxLength={100} className={inputClassName} placeholder="Türkiye" /></label>
+            <label htmlFor="auth-city" className="grid gap-2 text-sm font-extrabold text-[#101827]">Şehir / ilçe <input id="auth-city" name="city" autoComplete="address-level2" maxLength={100} className={inputClassName} placeholder="İl ve ilçe" /></label>
+            <label htmlFor="auth-address" className="grid gap-2 text-sm font-extrabold text-[#101827]">Adres bilgisi <input id="auth-address" name="addressLine" autoComplete="address-line1" maxLength={180} className={inputClassName} placeholder="Mahalle veya bölge; kapı numarası yazma" /></label>
           </div>
         </>
       )}
