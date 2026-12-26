@@ -31,13 +31,13 @@ export default function DeveloperPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f6f8f3] px-5 py-8 text-[#1d281d] sm:px-8">
+    <main className="developer-panel min-h-screen px-5 py-8 sm:px-8">
       <div className="mx-auto max-w-6xl">
         <div className="flex flex-wrap items-center gap-4"><Link href="/sign-in" className="inline-flex items-center gap-2 text-sm font-semibold text-[#547447] transition hover:text-[#1d281d]"><ArrowLeft data-icon="inline-start" /> Giriş ekranına dön</Link><Link href="/developer/login" className="text-sm font-bold text-[#547447] hover:text-[#1d281d]">Geliştirici girişi →</Link></div>
         <section className="mt-8 grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
           <div className="lg:sticky lg:top-8">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#cfe0c8] bg-white/70 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-[#547447]"><Code2 data-icon="inline-start" /> Geliştirici programı</div>
-            <h1 className="max-w-xl text-4xl font-black tracking-[-0.05em] sm:text-6xl">Üret, paylaş, <span className="text-[#6b8f5b]">büyüt.</span></h1>
+            <h1 className="developer-title-sweep max-w-xl text-4xl font-black tracking-[-0.05em] sm:text-6xl">BANPAN Developer</h1>
             <p className="mt-5 max-w-lg text-lg leading-8 text-[#667263]">BANPAN Store Go&apos;da yer almak isteyen geliştiriciler için başvuru formu. Bilgilerini gönder, ekibimiz seninle iletişime geçsin.</p>
             <div className="mt-8 grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
               {['Başvurunu gönder', 'Planını seç', 'Ekibimizden haber al'].map((step, index) => <div key={step} className="flex items-center gap-3 rounded-2xl border border-[#dce8d7] bg-white/70 p-4"><span className="flex size-8 items-center justify-center rounded-full bg-[#e4f0df] text-sm font-bold text-[#547447]">0{index + 1}</span><span className="text-sm font-semibold">{step}</span></div>)}

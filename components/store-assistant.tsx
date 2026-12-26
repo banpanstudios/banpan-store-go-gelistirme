@@ -118,17 +118,14 @@ export function StoreAssistant() {
           <span className="lisa-live-indicator" aria-hidden="true" />
           <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-[#a1a1aa]">BANPAN Store Go · Canlı destek</p><h2 id="lisa-title" className="text-base font-bold text-white">Mağaza ekibiyle sohbet</h2></div>
         </div>
-        <button type="button" aria-label="Lisa asistanını kapat" onClick={() => setIsOpen(false)} className="lisa-toolbar-button lisa-close-button"><X aria-hidden="true" /><span>Kapat</span></button>
+        <button type="button" aria-label="Mağaza yardımcısını kapat" onClick={() => setIsOpen(false)} className="lisa-toolbar-button lisa-close-button"><X aria-hidden="true" /><span>Kapat</span></button>
       </header>
 
       <div className="lisa-workspace">
-        <section className="lisa-avatar-stage" aria-label="Lisa ve mağaza ekibindeki iki karakter">
-          <div className="lisa-avatar-heading"><Sparkles aria-hidden="true" /><span>Lisa ve oyun ekibi</span></div>
-          <div className="lisa-character-lineup">
-            <iframe title="Lisa animasyonlu karakteri" src="/lisa-avatar.html" className="lisa-avatar-frame" />
-            <img className="lisa-support-duo" src="/images/store-support-duo.png" alt="Koyu saçlı ve gümüş saçlı iki kadın oyun karakteri" />
-          </div>
-          <p className="lisa-avatar-caption" aria-live="polite">Lisa yanıtları sessizce yazıyla gösterir.</p>
+        <section className="lisa-avatar-stage" aria-label="Seçilen animasyonlu BANPAN karakteri">
+          <div className="lisa-avatar-heading"><Sparkles aria-hidden="true" /><span>Mağaza yardımcısı · düşünüyor</span></div>
+          <div className="lisa-character-lineup"><img className="lisa-user-portrait" src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-mEGPgC6lR3LOQPFR9gqkDGfIIoE4er.png" alt="BANPAN Store Go için seçilen anime karakteri" /></div>
+          <p className="lisa-avatar-caption" aria-live="polite">Yanıtlar ekranda yazıyla görünür.</p>
         </section>
 
         <section className="lisa-chat-panel" aria-label="Lisa ile sohbet">
@@ -158,8 +155,8 @@ export function StoreAssistant() {
       <span className="sr-only">Escape tuşuyla kapat.</span>
     </div>}
 
-    <button type="button" aria-expanded={isOpen} aria-label={isOpen ? 'LİSA asistanını kapat' : 'LİSA ile tam ekranda konuş'} onClick={() => setIsOpen((current) => !current)} className="assistant-launcher fixed bottom-5 right-5 z-40 flex min-h-14 items-center gap-2.5 rounded-full border border-[#7cdefb]/30 bg-[#45c8f5] py-1.5 pl-1.5 pr-5 text-sm font-bold text-[#07121a] shadow-[0_10px_34px_rgba(69,200,245,.24)] transition hover:bg-[#78d8fb]">
-      <span className="assistant-avatar assistant-avatar-launcher"><img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/WhatsApp%20Image%202026-12-04%20at%2010.57.13%20PM-fTbUriKHbMRTgI6FtcSDvbqw9Xd5cr.jpeg" alt="" /></span>
+    <button type="button" aria-expanded={isOpen} aria-label={isOpen ? 'Mağaza yardımcısını kapat' : 'Mağaza yardımcısıyla tam ekranda konuş'} onClick={() => setIsOpen((current) => !current)} className="assistant-launcher fixed bottom-5 right-5 z-40 flex min-h-14 items-center gap-2.5 rounded-full border border-[#7cdefb]/30 bg-[#45c8f5] py-1.5 pl-1.5 pr-5 text-sm font-bold text-[#07121a] shadow-[0_10px_34px_rgba(69,200,245,.24)] transition hover:bg-[#78d8fb]">
+      <span className="assistant-avatar assistant-avatar-launcher"><img src="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-mEGPgC6lR3LOQPFR9gqkDGfIIoE4er.png" alt="" /></span>
       <span>LİSA ile konuş</span><Maximize2 aria-hidden="true" className="size-4" /><MessageCircle aria-hidden="true" className="size-4" />
     </button>
   </>

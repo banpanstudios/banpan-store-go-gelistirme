@@ -1,6 +1,7 @@
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { adminSettings, appDownloadEvents, apps, crexLedger, crexPurchases, publishRequests } from '@/lib/db/schema'
+import { adminSettings, appDownloadEvents, apps, crexLedger, crexPurchases, publishRequests, userContactDetails } from '@/lib/db/schema'
+import { isCrexAccountComplete } from '@/lib/crex-account'
 import { isAccountRestricted } from '@/lib/account-access'
 import { and, eq, isNull, lte, or } from 'drizzle-orm'
 import { headers } from 'next/headers'
@@ -68,7 +69,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     await tx.insert(appDownloadEvents).values({ id: downloadEventId, appId: id, userId: session.user.id })
     const [settings] = await tx.select({ downloadReward: adminSettings.downloadReward }).from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1)
     const downloadReward = Math.max(0, settings?.downloadReward ?? 2)
-    if (downloadReward > 0) {
+    const [contactDetails] = await tx.select({ crexAccountEnabled: userContactDetails.crexAccountEnabled, phone: userContactDetails.phone, addressLine: userContactDetails.addressLine, city: userContactDetails.city, country: userContactDetails.country }).from(userContactDetails).where(eq(userContactDetails.userId, session.user.id)).limit(1)
+    if (downloadReward > 0 && isCrexAccountComplete(contactDetails)) {
       await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId: session.user.id, amount: downloadReward, reason: 'download_reward', referenceId: downloadEventId })
     }
   })

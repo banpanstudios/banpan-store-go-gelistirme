@@ -10,6 +10,7 @@ import { revalidatePath } from 'next/cache'
 import { verifyAdminChallenge } from '@/lib/admin-captcha'
 import { calculatePackageSha256, verifyPackageArtifact } from '@/lib/package-validation'
 import { verifyDeveloperPackageSignature } from '@/lib/package-signing'
+import { sendPushNotices } from '@/lib/web-push'
 
 const COOKIE_NAME = 'storego-admin'
 const ADMIN_SESSION_VALUE = 'storego-admin-session-v2'
@@ -270,6 +271,11 @@ export async function sendAdminMessage(formData: FormData) {
     : await db.select({ id: user.id }).from(user).where(eq(user.id, recipient)).limit(1)
   if (!recipients.length) throw new Error('Alıcı hesap bulunamadı.')
   await db.insert(storeNotifications).values(recipients.map((target) => ({ id: crypto.randomUUID(), userId: target.id, senderId: 'storego-admin', kind, title, body })))
+  try {
+    await sendPushNotices(recipients.map((target) => ({ userId: target.id, title, body })))
+  } catch {
+    // The in-app inbox remains authoritative if an external push service is temporarily unavailable.
+  }
   revalidatePath('/')
   revalidatePath('/admin')
 }
@@ -287,8 +293,10 @@ export async function updateAdminSettings(formData: FormData) {
   const supportEmail = String(formData.get('supportEmail') ?? '').trim().toLowerCase()
   const storeAnnouncement = String(formData.get('storeAnnouncement') ?? '').trim()
   const gameRotationMinutes = Number(formData.get('gameRotationMinutes'))
-  if (accountPurpose.length < 10 || accountPurpose.length > 500 || supportAddress.length > 180 || supportPhone.length > 40 || storeAnnouncement.length > 180 || !Number.isSafeInteger(gameRotationMinutes) || gameRotationMinutes < 1 || gameRotationMinutes > 60) {
-    throw new Error('Mağaza bilgilerini ve görsel döngüsü süresini kontrol edin.')
+  const storeAccent = String(formData.get('storeAccent') ?? '').trim()
+  const loginMessage = String(formData.get('loginMessage') ?? '').trim()
+  if (accountPurpose.length < 10 || accountPurpose.length > 500 || supportAddress.length > 180 || supportPhone.length > 40 || storeAnnouncement.length > 180 || !Number.isSafeInteger(gameRotationMinutes) || gameRotationMinutes < 1 || gameRotationMinutes > 60 || !/^#[0-9a-fA-F]{6}$/.test(storeAccent) || loginMessage.length < 4 || loginMessage.length > 120) {
+    throw new Error('Mağaza bilgilerini, vurgu rengini, giriş mesajını ve görsel döngüsü süresini kontrol edin.')
   }
   if (supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) throw new Error('Destek e-posta adresi geçersiz.')
   const values = {
@@ -301,6 +309,8 @@ export async function updateAdminSettings(formData: FormData) {
     supportPhone,
     supportEmail,
     storeAnnouncement: storeAnnouncement || 'BANPAN Store Go’da keşfet, kazan ve paylaş.',
+    storeAccent,
+    loginMessage,
     crexCardEnabled: formData.get('crexCardEnabled') === 'on',
     crexAdsEnabled: formData.get('crexAdsEnabled') === 'on',
     animationsEnabled: formData.get('animationsEnabled') === 'on',
@@ -312,6 +322,8 @@ export async function updateAdminSettings(formData: FormData) {
   revalidatePath('/')
   revalidatePath('/apps')
   revalidatePath('/crex')
+  revalidatePath('/sign-in')
+  revalidatePath('/sign-up')
 }
 
 export async function getAccountModerationData() {
@@ -329,7 +341,7 @@ export async function getAdminData() {
     db.select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, isSuspended: user.isSuspended, isClosed: user.isClosed, banReason: user.banReason, badge: user.badge, createdAt: user.createdAt }).from(user).orderBy(user.createdAt),
     db.select().from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1),
   ])
-  const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true, downloadReward: 2, purchaseReward: 4, accountPurpose: 'Hesaplar uygulama ve oyunları keşfetmek, Crex puanları kazanıp kullanmak ve güvenilir ürünler yayımlamak için açılır.', supportAddress: 'Türkiye', supportPhone: '', supportEmail: 'support@banpansoftware.com', storeAnnouncement: 'BANPAN Store Go’da keşfet, kazan ve paylaş.', crexCardEnabled: true, crexAdsEnabled: true, animationsEnabled: true, gameRotationMinutes: 5 }
+  const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true, downloadReward: 2, purchaseReward: 4, accountPurpose: 'Hesaplar uygulama ve oyunları keşfetmek, Crex puanları kazanıp kullanmak ve güvenilir ürünler yayımlamak için açılır.', supportAddress: 'Türkiye', supportPhone: '', supportEmail: 'support@banpansoftware.com', storeAnnouncement: 'BANPAN Store Go’da keşfet, kazan ve paylaş.', storeAccent: '#58c8f4', loginMessage: 'Her zaman daha ileri', crexCardEnabled: true, crexAdsEnabled: true, animationsEnabled: true, gameRotationMinutes: 5 }
   const pendingApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, createdAt: apps.createdAt, category: apps.category, description: apps.description, version: apps.version, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(eq(apps.status, 'pending_review'))
   const [publishedApps, managedApps, pendingFonts] = await Promise.all([
     db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt }).from(apps).where(eq(apps.status, 'published')),
