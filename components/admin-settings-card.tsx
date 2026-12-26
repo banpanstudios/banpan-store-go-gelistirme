@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { updateAdminSettings } from '@/app/actions/admin'
+import { STORE_STYLES } from '@/lib/store-style'
 
 type AdminSettings = {
   requireVerifiedDevelopers: boolean
@@ -19,10 +20,14 @@ type AdminSettings = {
   crexAdsEnabled: boolean
   animationsEnabled: boolean
   gameRotationMinutes: number
+  storeStyle: string
+  transitionDurationMs: number
+  launchDurationMs: number
+  adminPortalUrl: string
 }
 
 const pages = [
-  { id: 'store', title: 'Mağaza', description: 'Mağaza bilgileri ve iletişim', marker: '01' },
+  { id: 'store', title: 'Mağaza', description: 'Stil, animasyon ve iletişim', marker: '01' },
   { id: 'accounts', title: 'Hesaplar', description: 'Geliştirici ve başvuru kuralları', marker: '02' },
   { id: 'crex', title: 'Crex', description: 'Ödüller ve vitrin seçenekleri', marker: '03' },
   { id: 'review', title: 'Paket inceleme', description: 'Dosya güvenliği ve süreç bilgisi', marker: '04' },
@@ -60,11 +65,29 @@ export function AdminSettingsCard({ settings }: { settings: AdminSettings }) {
             <SettingsField label="Mağazanın varsayılan vurgu rengi" hint="Kullanıcılar kişisel renklerini profil ayarlarından seçebilir."><input name="storeAccent" type="color" required pattern="#[0-9a-fA-F]{6}" defaultValue={settings.storeAccent} className="admin-input h-11 w-full rounded-xl border p-1.5" /></SettingsField>
             <SettingsField label="Giriş ekranı mesajı" hint="Giriş ve kayıt sayfalarında görünür."><input name="loginMessage" required minLength={4} maxLength={120} defaultValue={settings.loginMessage} className="admin-input h-11 rounded-xl border px-3 font-normal" /></SettingsField>
           </div>
+          <div className="rounded-2xl border border-white/10 bg-[#100e15] p-5">
+            <p className="font-bold text-slate-100">Mağaza editörü</p>
+            <p className="mt-1 text-xs leading-5 text-slate-400">Stil seçimi tüm kullanıcıların mağazasına uygulanır. Stil değiştiğinde kullanıcılar yaklaşık 1 dakika süren güncelleme ekranı görür ve ardından yeni görünüm yüklenir.</p>
+            <fieldset className="mt-4">
+              <legend className="text-sm font-semibold text-slate-200">Mağaza stili</legend>
+              <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                {STORE_STYLES.map((style) => <label key={style.id} className="admin-toggle flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-sm">
+                  <input type="radio" name="storeStyle" value={style.id} defaultChecked={settings.storeStyle === style.id} required className="mt-1 size-4 accent-violet-500" />
+                  <span><b className="block text-slate-100">{style.label}</b><span className="text-xs text-slate-400">{style.summary}</span></span>
+                </label>)}
+              </div>
+            </fieldset>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <SettingsField label="Geçiş animasyonu süresi (ms)" hint="Kart, menü ve sayfa geçişlerinin hızı. 100–2000 ms, varsayılan 320 ms."><input type="number" name="transitionDurationMs" min="100" max="2000" step="10" required defaultValue={settings.transitionDurationMs} className="admin-input h-11 rounded-xl border px-3" /></SettingsField>
+              <SettingsField label="Açılış ekranı süresi (ms)" hint="Açılış ekranının görünme süresi. 1000–12000 ms, varsayılan 4000 ms."><input type="number" name="launchDurationMs" min="1000" max="12000" step="500" required defaultValue={settings.launchDurationMs} className="admin-input h-11 rounded-xl border px-3" /></SettingsField>
+            </div>
+          </div>
         </div>
         <div hidden={activePage !== 'accounts'} className="grid gap-5">
           <div><h3 className="text-lg font-bold text-white">Hesap ve başvuru kuralları</h3><p className="mt-1 text-sm text-slate-400">Yeni geliştiricilerin ve yayın başvurularının koşulları.</p></div>
           <Toggle name="requireVerifiedDevelopers" title="Doğrulanmış geliştiriciler" description="Yayın başvuruları için hesap doğrulaması gerekir." checked={settings.requireVerifiedDevelopers} />
           <Toggle name="allowAppSubmissions" title="Yeni başvuruları kabul et" description="Kapalı olduğunda yeni uygulama ve yayın başvuruları durur." checked={settings.allowAppSubmissions} />
+          <SettingsField label="Yönetici giriş portalı adresi" hint="Giriş ekranındaki yönetici hesabı bağlantısı 15 saniyelik yönlendirmeden sonra bu adresi açar; girişten sonra /admin sayfasına geri dönülür."><input type="url" name="adminPortalUrl" required pattern="https://.*" maxLength={300} defaultValue={settings.adminPortalUrl} className="admin-input h-11 rounded-xl border px-3 font-normal" /></SettingsField>
         </div>
         <div hidden={activePage !== 'crex'} className="grid gap-5">
           <div><h3 className="text-lg font-bold text-white">Crex ve vitrin</h3><p className="mt-1 text-sm text-slate-400">Ödül miktarlarını ve mağaza deneyimini yönetin.</p></div>

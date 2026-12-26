@@ -36,6 +36,6 @@ export function DailyCrexClaim() {
     <button type="button" onClick={claim} disabled={busy || coolingDown} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#08090b] px-4 text-sm font-bold text-white ring-1 ring-white/15 disabled:cursor-not-allowed disabled:opacity-50">
       <Coins aria-hidden="true" className="size-4" />{busy ? 'Ödül alınıyor…' : coolingDown ? 'Günlük ödül alındı' : 'Günlük Crex ödülünü al'}
     </button>
-    <p role="status" aria-live="polite" className="text-xs leading-5 text-zinc-400">{notice || 'Her 12 saatte bir rastgele 3–10.000 Crex kazan.'}</p>
+    <p role="status" aria-live="polite" className="text-xs leading-5 text-zinc-400">{notice || 'Her 12 saatte bir rastgele 3–100 Crex kazan.'}</p>
   </div>
 }

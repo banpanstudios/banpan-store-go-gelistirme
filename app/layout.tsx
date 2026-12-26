@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { StoreExperience } from '@/components/store-experience'
+import { getStoreRuntime } from '@/lib/store-settings'
 
 export const metadata: Metadata = {
   title: 'BANPAN Store Go | Oyun ve uygulama mağazası',
@@ -21,15 +22,16 @@ export const viewport: Viewport = {
   ],
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const storeRuntime = await getStoreRuntime()
   return (
     <html lang="tr" className="bg-background" suppressHydrationWarning>
       <body className="antialiased" suppressHydrationWarning>
-        <StoreExperience>{children}</StoreExperience>
+        <StoreExperience runtime={storeRuntime}>{children}</StoreExperience>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

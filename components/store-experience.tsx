@@ -2,27 +2,63 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import useSWR from 'swr'
 import { ArrowUpRight, CircleHelp, House, Palette } from 'lucide-react'
 import { RingLoader } from '@/components/ring-loader'
 import { StoreAssistant } from '@/components/store-assistant'
+import { StoreUpdateOverlay } from '@/components/store-update-overlay'
+import type { StoreRuntime } from '@/lib/store-style'
 
-export function StoreExperience({ children }: { children: ReactNode }) {
+const fetcher = (url: string) => fetch(url).then((response) => response.json() as Promise<StoreRuntime>)
+
+export function StoreExperience({ children, runtime }: { children: ReactNode; runtime: StoreRuntime }) {
   const pathname = usePathname()
-  const [launching, setLaunching] = useState(true)
+  const isAdminRoute = pathname.startsWith('/admin')
+  const [launching, setLaunching] = useState(!isAdminRoute)
   const [storeTheme, setStoreTheme] = useState('dark')
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
   const showQuickLinks = !['/sign-in', '/sign-up', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
-  const showAssistant = !['/sign-in', '/sign-up', '/admin/login', '/developer/login', '/developer'].includes(pathname)
+  const showAssistant = !['/sign-in', '/sign-up', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
+
+  const { data: latestRuntime } = useSWR<StoreRuntime>('/api/store-runtime', fetcher, {
+    fallbackData: runtime,
+    refreshInterval: 15000,
+    revalidateOnFocus: true,
+    dedupingInterval: 5000,
+  })
+  const storeUpdateAvailable = Boolean(latestRuntime && latestRuntime.revision > runtime.revision)
 
   useEffect(() => {
+    if (isAdminRoute) {
+      setLaunching(false)
+      return
+    }
     setLaunching(true)
-    const timeout = window.setTimeout(() => setLaunching(false), 4000)
+    const timeout = window.setTimeout(() => setLaunching(false), runtime.launchDurationMs)
     return () => window.clearTimeout(timeout)
-  }, [pathname])
+  }, [pathname, runtime.launchDurationMs, isAdminRoute])
+
+  const styleVariables = {
+    '--store-transition-duration': `${runtime.transitionDurationMs}ms`,
+    '--store-launch-duration': `${runtime.launchDurationMs}ms`,
+  } as CSSProperties
 
   return <>
-    <div className={`store-theme-${storeTheme}`} data-store-theme={storeTheme}>{children}</div>
+    <div className={`store-theme-${storeTheme} store-style-${runtime.style}`} data-store-theme={storeTheme} data-store-style={runtime.style} style={styleVariables}>
+      {children}
+      {launching && <div role="status" aria-live="polite" aria-label={pathname === '/' ? 'BANPAN Store Go açılıyor' : 'Sayfa yükleniyor'} className="store-launch-screen">
+        <div className="store-launch-content">
+          <RingLoader size={104} className="store-launch-ring" />
+          <p className="store-launch-title">BANPAN Store Go</p>
+          <p className="store-launch-caption">ThinKing · sürekli düşünüyor</p>
+          <div className="store-launch-thoughts" aria-label="Kullanıcı ve giriş işlemleri · BANPAN Store Go · Her zaman daha ileri · Evreni Anlamak">
+            <span>Kullanıcı ve giriş işlemleri</span><span>BANPAN Store Go</span><span>Her zaman daha ileri</span><span>Evreni Anlamak</span>
+          </div>
+        </div>
+      </div>}
+      {storeUpdateAvailable && <StoreUpdateOverlay />}
+    </div>
     {showAssistant && <StoreAssistant />}
     {showQuickLinks && <nav aria-label="Hızlı mağaza bağlantıları" className="store-quick-links">
       <Link href="/" aria-label="Ana sayfaya dön"><House aria-hidden="true" /> <span>Ana sayfa</span></Link>
@@ -35,15 +71,5 @@ export function StoreExperience({ children }: { children: ReactNode }) {
         </div>}
       </div>
     </nav>}
-    {launching && <div role="status" aria-live="polite" aria-label={pathname === '/' ? 'BANPAN Store Go açılıyor' : 'Sayfa yükleniyor'} className="store-launch-screen">
-      <div className="store-launch-content">
-        <RingLoader size={104} className="store-launch-ring" />
-        <p className="store-launch-title">BANPAN Store Go</p>
-        <p className="store-launch-caption">ThinKing · sürekli düşünüyor</p>
-        <div className="store-launch-thoughts" aria-label="Kullanıcı ve giriş işlemleri · BANPAN Store Go · Her zaman daha ileri · Evreni Anlamak">
-          <span>Kullanıcı ve giriş işlemleri</span><span>BANPAN Store Go</span><span>Her zaman daha ileri</span><span>Evreni Anlamak</span>
-        </div>
-      </div>
-    </div>}
   </>
 }

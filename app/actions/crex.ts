@@ -49,7 +49,7 @@ export async function claimDailyCrex() {
     const now = new Date()
     const availableAt = lastClaim ? new Date(lastClaim.createdAt.getTime() + 12 * 60 * 60 * 1000) : now
     if (availableAt > now) return { claimed: false as const, availableAt: availableAt.toISOString() }
-    const amount = randomInt(3, 10001)
+    const amount = randomInt(3, 101)
     const referenceId = crypto.randomUUID()
     await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount, reason: 'daily_claim', referenceId })
     const [wallet] = await tx.select({ balance: sql<number>`coalesce(sum(${crexLedger.amount}), 0)::int` }).from(crexLedger).where(eq(crexLedger.userId, userId))

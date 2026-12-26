@@ -1,7 +1,7 @@
 'use server'
 
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { db } from '@/lib/db'
 import { adminSettings, apps, crexFonts, publishRequests, storeAccountModerationEvents, storeNotifications, storeUpdates, user } from '@/lib/db/schema'
 import { and, desc, eq, or } from 'drizzle-orm'
@@ -11,6 +11,8 @@ import { verifyAdminChallenge } from '@/lib/admin-captcha'
 import { calculatePackageSha256, verifyPackageArtifact } from '@/lib/package-validation'
 import { verifyDeveloperPackageSignature } from '@/lib/package-signing'
 import { sendPushNotices } from '@/lib/web-push'
+import { adminCookieDomain, DEFAULT_ADMIN_PORTAL_URL, resolveAdminReturnUrl } from '@/lib/admin-portal'
+import { normalizeStoreStyle, STORE_STYLE_IDS, type StoreStyleId } from '@/lib/store-style'
 
 const COOKIE_NAME = 'storego-admin'
 const ADMIN_SESSION_VALUE = 'storego-admin-session-v2'
@@ -47,8 +49,9 @@ export async function adminLogin(formData: FormData) {
   }
   if (!secureEqual(email, credentials.email) || !secureEqual(password, credentials.password)) redirect('/admin/login?error=1')
   const store = await cookies()
-  store.set(COOKIE_NAME, adminSignature(), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 4 })
-  redirect('/admin')
+  const requestHeaders = await headers()
+  store.set(COOKIE_NAME, adminSignature(), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', domain: adminCookieDomain(requestHeaders.get('host')), maxAge: 60 * 60 * 4 })
+  redirect(resolveAdminReturnUrl(String(formData.get('returnTo') ?? ''), '/admin'))
 }
 
 export async function requireAdmin() {
@@ -299,6 +302,18 @@ export async function updateAdminSettings(formData: FormData) {
     throw new Error('Mağaza bilgilerini, vurgu rengini, giriş mesajını ve görsel döngüsü süresini kontrol edin.')
   }
   if (supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) throw new Error('Destek e-posta adresi geçersiz.')
+  const rawStoreStyle = String(formData.get('storeStyle') ?? 'hazir')
+  if (!STORE_STYLE_IDS.includes(rawStoreStyle as StoreStyleId)) throw new Error('Mağaza stili seçimi geçersiz.')
+  const storeStyle = normalizeStoreStyle(rawStoreStyle)
+  const transitionDurationMs = Number(formData.get('transitionDurationMs'))
+  const launchDurationMs = Number(formData.get('launchDurationMs'))
+  if (!Number.isSafeInteger(transitionDurationMs) || transitionDurationMs < 100 || transitionDurationMs > 2000 || !Number.isSafeInteger(launchDurationMs) || launchDurationMs < 1000 || launchDurationMs > 12000) {
+    throw new Error('Geçiş animasyonu 100–2000 ms, açılış ekranı 1000–12000 ms arasında tam sayı olmalı.')
+  }
+  const adminPortalUrl = String(formData.get('adminPortalUrl') ?? '').trim()
+  if (adminPortalUrl && (!/^https:\/\/[^\s]+$/i.test(adminPortalUrl) || adminPortalUrl.length > 300)) throw new Error('Yönetici portalı adresi geçerli bir HTTPS adresi olmalı.')
+  const [existingSettings] = await db.select({ storeStyle: adminSettings.storeStyle, storeStyleUpdatedAt: adminSettings.storeStyleUpdatedAt }).from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1)
+  const styleChanged = (existingSettings?.storeStyle ?? 'hazir') !== storeStyle
   const values = {
     requireVerifiedDevelopers: formData.get('requireVerifiedDevelopers') === 'on',
     allowAppSubmissions: formData.get('allowAppSubmissions') === 'on',
@@ -315,6 +330,11 @@ export async function updateAdminSettings(formData: FormData) {
     crexAdsEnabled: formData.get('crexAdsEnabled') === 'on',
     animationsEnabled: formData.get('animationsEnabled') === 'on',
     gameRotationMinutes,
+    storeStyle,
+    storeStyleUpdatedAt: styleChanged || !existingSettings ? new Date() : existingSettings.storeStyleUpdatedAt,
+    transitionDurationMs,
+    launchDurationMs,
+    adminPortalUrl: adminPortalUrl || DEFAULT_ADMIN_PORTAL_URL,
     updatedAt: new Date(),
   }
   await db.insert(adminSettings).values({ id: 'default', ...values }).onConflictDoUpdate({ target: adminSettings.id, set: values })
@@ -341,7 +361,7 @@ export async function getAdminData() {
     db.select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, isSuspended: user.isSuspended, isClosed: user.isClosed, banReason: user.banReason, badge: user.badge, createdAt: user.createdAt }).from(user).orderBy(user.createdAt),
     db.select().from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1),
   ])
-  const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true, downloadReward: 2, purchaseReward: 4, accountPurpose: 'Hesaplar uygulama ve oyunları keşfetmek, Crex puanları kazanıp kullanmak ve güvenilir ürünler yayımlamak için açılır.', supportAddress: 'Türkiye', supportPhone: '', supportEmail: 'support@banpansoftware.com', storeAnnouncement: 'BANPAN Store Go’da keşfet, kazan ve paylaş.', storeAccent: '#58c8f4', loginMessage: 'Her zaman daha ileri', crexCardEnabled: true, crexAdsEnabled: true, animationsEnabled: true, gameRotationMinutes: 5 }
+  const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true, downloadReward: 2, purchaseReward: 4, accountPurpose: 'Hesaplar uygulama ve oyunları keşfetmek, Crex puanları kazanıp kullanmak ve güvenilir ürünler yayımlamak için açılır.', supportAddress: 'Türkiye', supportPhone: '', supportEmail: 'support@banpansoftware.com', storeAnnouncement: 'BANPAN Store Go’da keşfet, kazan ve paylaş.', storeAccent: '#58c8f4', loginMessage: 'Her zaman daha ileri', crexCardEnabled: true, crexAdsEnabled: true, animationsEnabled: true, gameRotationMinutes: 5, storeStyle: 'hazir', storeStyleUpdatedAt: new Date(), transitionDurationMs: 320, launchDurationMs: 4000, adminPortalUrl: DEFAULT_ADMIN_PORTAL_URL }
   const pendingApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, createdAt: apps.createdAt, category: apps.category, description: apps.description, version: apps.version, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(eq(apps.status, 'pending_review'))
   const [publishedApps, managedApps, pendingFonts] = await Promise.all([
     db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt }).from(apps).where(eq(apps.status, 'published')),
