@@ -1,8 +1,11 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { Roboto } from 'next/font/google'
 import './globals.css'
 import { StoreExperience } from '@/components/store-experience'
 import { getStoreRuntime } from '@/lib/store-settings'
+
+const playFont = Roboto({ subsets: ['latin', 'latin-ext'], variable: '--font-play', display: 'swap' })
 
 export const metadata: Metadata = {
   title: 'BANPAN Store Go | Oyun ve uygulama mağazası',
@@ -30,7 +33,7 @@ export default async function RootLayout({
   const storeRuntime = await getStoreRuntime()
   return (
     <html lang="tr" className="bg-background" suppressHydrationWarning>
-      <body className="antialiased" suppressHydrationWarning>
+      <body className={`${playFont.variable} antialiased`} suppressHydrationWarning>
         <StoreExperience runtime={storeRuntime}>{children}</StoreExperience>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>

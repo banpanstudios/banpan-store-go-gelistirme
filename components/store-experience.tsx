@@ -18,8 +18,9 @@ export function StoreExperience({ children, runtime }: { children: ReactNode; ru
   const [launching, setLaunching] = useState(!isAdminRoute)
   const [storeTheme, setStoreTheme] = useState('dark')
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
-  const showQuickLinks = !['/sign-in', '/sign-up', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
+  const showQuickLinks = !['/', '/apps', '/games', '/sign-in', '/sign-up', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
   const showAssistant = !['/sign-in', '/sign-up', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
+  const isPlayRoute = ['/', '/apps', '/games'].includes(pathname)
 
   const { data: latestRuntime } = useSWR<StoreRuntime>('/api/store-runtime', fetcher, {
     fallbackData: runtime,
@@ -59,7 +60,7 @@ export function StoreExperience({ children, runtime }: { children: ReactNode; ru
       </div>}
       {storeUpdateAvailable && <StoreUpdateOverlay />}
     </div>
-    {showAssistant && <StoreAssistant />}
+    {showAssistant && <div className={isPlayRoute ? 'play-assistant-host' : undefined}><StoreAssistant /></div>}
     {showQuickLinks && <nav aria-label="Hızlı mağaza bağlantıları" className="store-quick-links">
       <Link href="/" aria-label="Ana sayfaya dön"><House aria-hidden="true" /> <span>Ana sayfa</span></Link>
       <Link href="/apps" aria-label="Uygulama mağazasına dön"><ArrowUpRight aria-hidden="true" /> <span>Mağaza</span></Link>

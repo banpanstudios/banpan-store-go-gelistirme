@@ -57,10 +57,10 @@ export function PushNotificationControl() {
   }
 
   if (!supported) return null
-  return <div className="flex flex-wrap items-center gap-2">
-    <button type="button" onClick={toggleSubscription} disabled={busy} aria-pressed={subscribed} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#34353d] bg-[#17181e] px-3 text-xs font-bold text-[#e4e4e7] transition hover:bg-[#202127] disabled:opacity-60">
-      <BellRing className="size-4" aria-hidden="true" />{busy ? 'Güncelleniyor…' : subscribed ? 'Push açık' : 'Cihaz bildirimlerini aç'}
+  return <div className="grid gap-1.5">
+    <button type="button" onClick={toggleSubscription} disabled={busy} aria-pressed={subscribed} className="play-menu-item">
+      <BellRing aria-hidden="true" />{busy ? 'Güncelleniyor…' : subscribed ? 'Cihaz bildirimleri açık' : 'Cihaz bildirimlerini aç'}
     </button>
-    {message && <span role="status" className="text-xs text-[#a1a1aa]">{message}</span>}
+    {message ? <span role="status" className="px-2 text-xs leading-5" style={{ color: 'var(--play-muted)' }}>{message}</span> : null}
   </div>
 }
