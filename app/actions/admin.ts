@@ -11,7 +11,7 @@ import { verifyAdminChallenge } from '@/lib/admin-captcha'
 import { calculatePackageSha256, verifyPackageArtifact } from '@/lib/package-validation'
 import { verifyDeveloperPackageSignature } from '@/lib/package-signing'
 import { sendPushNotices } from '@/lib/web-push'
-import { adminCookieDomain, DEFAULT_ADMIN_PORTAL_URL, resolveAdminReturnUrl } from '@/lib/admin-portal'
+import { adminCookieDomain, DEFAULT_ADMIN_PORTAL_URL, resolveAdminHandoffUrl } from '@/lib/admin-portal'
 import { normalizeStoreStyle, STORE_STYLE_IDS, type StoreStyleId } from '@/lib/store-style'
 
 const COOKIE_NAME = 'storego-admin'
@@ -51,7 +51,7 @@ export async function adminLogin(formData: FormData) {
   const store = await cookies()
   const requestHeaders = await headers()
   store.set(COOKIE_NAME, adminSignature(), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', domain: adminCookieDomain(requestHeaders.get('host')), maxAge: 60 * 60 * 4 })
-  redirect(resolveAdminReturnUrl(String(formData.get('returnTo') ?? ''), '/admin'))
+  redirect(`/admin/login/complete?returnTo=${encodeURIComponent(resolveAdminHandoffUrl(String(formData.get('returnTo') ?? '')))}`)
 }
 
 export async function requireAdmin() {

@@ -1,5 +1,12 @@
 export const DEFAULT_ADMIN_PORTAL_URL = 'https://live.go.store.banpansoftware.com/admin/login'
 export const DEFAULT_ADMIN_HOME_URL = 'https://store.go.banpansoftware.com/admin'
+export const ADMIN_PORTAL_REDIRECT_SECONDS = 15
+export const ADMIN_LOGIN_HANDOFF_SECONDS = 5
+export const ADMIN_PORTAL_REDIRECT_STEPS = [
+  'live.banpansoftware.com',
+  'kontrol ediliyor',
+  'yönlendirme başlatıldı',
+] as const
 
 function isHttpsUrl(value: string) {
   try {
@@ -38,6 +45,11 @@ export function resolveAdminReturnUrl(raw: string | null | undefined, fallback =
   } catch {
     return fallback
   }
+}
+
+export function resolveAdminHandoffUrl(raw: string | null | undefined) {
+  const resolved = resolveAdminReturnUrl(raw, DEFAULT_ADMIN_HOME_URL)
+  return resolved.startsWith('/') ? DEFAULT_ADMIN_HOME_URL : resolved
 }
 
 export function adminCookieDomain(hostHeader: string | null | undefined) {
