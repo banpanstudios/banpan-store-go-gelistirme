@@ -2,7 +2,7 @@ import { headers } from 'next/headers'
 import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { adminSettings } from '@/lib/db/schema'
-import { buildAdminPortalRedirect, DEFAULT_ADMIN_HOME_URL, DEFAULT_ADMIN_PORTAL_URL } from '@/lib/admin-portal'
+import { ADMIN_PORTAL_REDIRECT_SECONDS, buildAdminPortalRedirect, DEFAULT_ADMIN_HOME_URL, DEFAULT_ADMIN_PORTAL_URL } from '@/lib/admin-portal'
 import { AdminPortalRedirect } from '@/components/admin-portal-redirect'
 
 export const dynamic = 'force-dynamic'
@@ -21,5 +21,5 @@ export default async function AdminLoginRedirectPage() {
   const protocol = requestHeaders.get('x-forwarded-proto') ?? (isLocal ? 'http' : 'https')
   const returnTo = host.toLowerCase().endsWith('banpansoftware.com') || !host ? DEFAULT_ADMIN_HOME_URL : `${protocol}://${host}/admin`
   const target = buildAdminPortalRedirect(portalUrl, returnTo)
-  return <AdminPortalRedirect target={target} host={new URL(target).host} />
+  return <AdminPortalRedirect target={target} durationSeconds={ADMIN_PORTAL_REDIRECT_SECONDS} showReturnLink />
 }
