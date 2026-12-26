@@ -1,5 +1,5 @@
 import 'server-only'
-import webPush from 'web-push'
+import { sendNotification, setVapidDetails } from 'web-push'
 import { db } from '@/lib/db'
 import { pushSubscriptions } from '@/lib/db/schema'
 import { eq, inArray } from 'drizzle-orm'
@@ -11,7 +11,7 @@ export async function sendPushNotices(notices: PushNotice[]) {
   const privateKey = process.env.VAPID_PRIVATE_KEY
   if (!publicKey || !privateKey || notices.length === 0) return
 
-  webPush.setVapidDetails('mailto:support@banpansoftware.com', publicKey, privateKey)
+  setVapidDetails('mailto:support@banpansoftware.com', publicKey, privateKey)
   const userIds = [...new Set(notices.map((notice) => notice.userId))]
   const subscriptions = await db.select().from(pushSubscriptions).where(inArray(pushSubscriptions.userId, userIds))
   const noticesByUser = new Map(notices.map((notice) => [notice.userId, notice]))
@@ -19,7 +19,7 @@ export async function sendPushNotices(notices: PushNotice[]) {
     const notice = noticesByUser.get(subscription.userId)
     if (!notice) return
     try {
-      await webPush.sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify({ title: notice.title, body: notice.body, url: '/' }))
+      await sendNotification({ endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } }, JSON.stringify({ title: notice.title, body: notice.body, url: '/' }))
     } catch (error) {
       const statusCode = typeof error === 'object' && error && 'statusCode' in error ? Number(error.statusCode) : 0
       if (statusCode === 404 || statusCode === 410) await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, subscription.id))

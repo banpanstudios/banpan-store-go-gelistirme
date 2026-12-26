@@ -14,7 +14,7 @@ export default async function SignUp() {
   const [settings] = await db.select({ loginMessage: adminSettings.loginMessage, storeAccent: adminSettings.storeAccent }).from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1)
 
   return (
-    <main className="min-h-screen bg-[#f7f7f5] text-[#17191d] lg:grid lg:min-h-screen lg:grid-cols-[1.08fr_.92fr]">
+    <main data-animations-enabled="false" className="min-h-screen bg-[#f7f7f5] text-[#17191d] lg:grid lg:min-h-screen lg:grid-cols-[1.08fr_.92fr]">
       <LoginShowcase loginMessage={settings?.loginMessage} accentColor={settings?.storeAccent} />
       <section className="relative flex min-h-screen flex-col justify-center px-6 py-10 sm:px-12 lg:px-14 xl:px-20">
         <Link href="/" className="absolute left-6 top-6 sm:left-12 sm:top-8 lg:left-14 xl:left-20" aria-label="BANPAN Store Go ana sayfa"><BanpanWordmark /></Link>

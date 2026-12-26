@@ -2,27 +2,41 @@ import type { CSSProperties } from 'react'
 import { BadgeCheck, CarFront, Code2, ShieldCheck } from 'lucide-react'
 import { BanpanWordmark } from '@/components/banpan-brand'
 
-const imageUrl = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-mEGPgC6lR3LOQPFR9gqkDGfIIoE4er.png'
+const characterUrl = '/images/login-character.png'
+const dragonUrl = '/images/banpan-dragon.png'
 const features = [
   { icon: ShieldCheck, title: 'Kullanıcı ve giriş işlemleri', copy: 'Güvenli giriş, korumalı hesap.' },
   { icon: Code2, title: 'BANPAN Store Go', copy: 'Oyun, uygulama ve üretici araçları.' },
   { icon: BadgeCheck, title: 'Her zaman daha ileri', copy: 'En sonda: Evreni Anlamak.' },
 ]
-const codeLines = ['const future = await build();', 'user.session = secure;', 'BANPAN.run("forward");']
+const watermarkRows = Array.from({ length: 9 }, (_, index) => index)
 
 export function LoginShowcase({ loginMessage = 'Her zaman daha ileri', accentColor = '#58c8f4' }: { loginMessage?: string; accentColor?: string }) {
   return (
     <aside
-      aria-label="BANPAN Store Go özellikleri"
+      aria-label="BANPAN Developer tanıtımı"
+      data-animations-enabled="false"
       className="login-showcase relative isolate flex min-h-[440px] flex-col justify-between overflow-hidden bg-[#080b10] px-6 py-7 text-white sm:min-h-[560px] sm:px-10 sm:py-9 lg:sticky lg:top-0 lg:h-screen lg:min-h-[700px] lg:px-12 lg:py-10"
       style={{ '--showcase-accent': accentColor } as CSSProperties}
     >
+      <div className="showcase-watermark" aria-hidden="true">
+        {watermarkRows.map((row) => <p key={row}>BANPAN Developer <span>·</span> BANPAN Developer <span>·</span> BANPAN Developer</p>)}
+      </div>
+      <div className="showcase-dragon" aria-hidden="true"><img src={dragonUrl} alt="" /></div>
       <div className="showcase-grid" aria-hidden="true" />
-      <div className="relative z-10 flex items-center justify-between gap-4"><BanpanWordmark inverse /><span className="thinking-indicator"><span className="thinking-dot" /> THINKING · DAİMA AKTİF</span></div>
-      <div className="login-showcase-stage" aria-label="BANPAN Store Go tanıtım görseli">
-        <div className="login-portrait-frame"><img src={imageUrl} alt="BANPAN Store Go giriş ekranı için seçilen anime karakteri" className="login-portrait" /></div>
-        <div className="login-code-card" aria-hidden="true">{codeLines.map((line) => <code key={line}>{line}</code>)}</div>
-        <div className="login-car-card" aria-hidden="true"><CarFront /><span>YOL AÇIK <b>→</b></span></div>
+      <div className="relative z-10 flex items-center justify-between gap-4">
+        <BanpanWordmark inverse />
+        <span className="thinking-indicator"><span className="thinking-dot" /> THINKING · DAİMA AKTİF</span>
+      </div>
+      <div className="login-showcase-stage" aria-label="BANPAN Developer karakter ve ejderha görseli">
+        <div className="login-portrait-frame"><img src={characterUrl} alt="BANPAN Store Go giriş ekranındaki anime karakteri" className="login-portrait" /></div>
+        <div className="login-stage-side">
+          <figure className="login-dragon-frame">
+            <img src={dragonUrl} alt="BANPAN Developer ejderha logosu" className="login-dragon" />
+            <figcaption>BANPAN Developer</figcaption>
+          </figure>
+          <div className="login-car-card" aria-hidden="true"><CarFront /><span>YOL AÇIK <b>→</b></span></div>
+        </div>
         <span className="login-stage-label">BANPAN / NEXT UNIVERSE</span>
       </div>
       <div className="relative z-10 mt-4 max-w-2xl">
