@@ -3,7 +3,7 @@ import { AuthenticatorPasswordReset } from '@/components/authenticator-password-
 
 export const metadata: Metadata = {
   title: 'Parola Sıfırlama | BANPAN Store Go',
-  description: 'BANPAN Store Go hesabını Authenticator kodunla güvenli biçimde kurtar.',
+  description: 'Authenticator ile hesabınızı kurtarın. 6 Haneli Güvenlik Doğrulama Kodu.',
 }
 
 export default function ForgotPasswordPage() {
