@@ -5,7 +5,7 @@ import { LoginShowcase } from '@/components/login-showcase'
 import { BanpanWordmark } from '@/components/banpan-brand'
 import Link from 'next/link'
 
-export default async function AdminLogin({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function AdminLogin({ searchParams }: { searchParams: Promise<{ error?: string; returnTo?: string }> }) {
   const params = await searchParams
   const challenge = await createAdminChallenge()
   return (
@@ -20,6 +20,7 @@ export default async function AdminLogin({ searchParams }: { searchParams: Promi
           <p className="mt-3 text-sm font-medium leading-6 text-[#686c74]">Bu alan yalnızca BANPAN Store Go yönetici hesabı içindir. Giriş bilgileri güvenli proje ortamında saklanır.</p>
           {params.error && <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">Güvenlik kontrolü veya giriş bilgileri hatalı. Yeni kontrolü deneyin.</p>}
           <form action={adminLogin} className="mt-7 flex flex-col gap-4 rounded-[1.75rem] border border-[#e5e4e1] bg-white p-6 shadow-[0_24px_70px_-45px_rgba(23,25,29,.32)] sm:p-8">
+            {params.returnTo && <input type="hidden" name="returnTo" value={params.returnTo} />}
             <label className="grid gap-2 text-sm font-extrabold text-[#17191d]">Yönetici e-postası<input name="email" type="email" required className="h-12 rounded-xl border border-[#deddd9] bg-white px-4 text-sm font-semibold outline-none transition focus:border-[#ed3447] focus:ring-4 focus:ring-[#ed3447]/10" autoComplete="username" /></label>
             <label className="grid gap-2 text-sm font-extrabold text-[#17191d]">Güvenlik parolası<input name="password" type="password" required className="h-12 rounded-xl border border-[#deddd9] bg-white px-4 text-sm font-semibold outline-none transition focus:border-[#ed3447] focus:ring-4 focus:ring-[#ed3447]/10" autoComplete="current-password" /></label>
             <AdminImageChallenge token={challenge.token} targetOrder={challenge.targetOrder} pieceOrder={challenge.pieceOrder} />

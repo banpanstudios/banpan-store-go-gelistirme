@@ -32,7 +32,7 @@ export default async function SignIn() {
             <div className="flex items-center gap-3 text-[10px] font-extrabold uppercase tracking-[.18em] text-[#858890]"><span className="h-px flex-1 bg-[#deddd9]" /> YÖNETİCİ ERİŞİMİ <span className="h-px flex-1 bg-[#deddd9]" /></div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <Link href="/developer/login" className="rounded-xl border border-[#e3e1dd] bg-white px-3 py-3 text-center text-xs font-bold text-[#383b41] transition hover:border-[#ed3447] hover:text-[#c52b3a]">Geliştirici hesabı</Link>
-              <Link href="/admin/login" className="rounded-xl border border-[#e3e1dd] bg-white px-3 py-3 text-center text-xs font-bold text-[#383b41] transition hover:border-[#ed3447] hover:text-[#c52b3a]">Yönetici hesabı</Link>
+              <Link href="/admin/login/redirect" className="rounded-xl border border-[#e3e1dd] bg-white px-3 py-3 text-center text-xs font-bold text-[#383b41] transition hover:border-[#ed3447] hover:text-[#c52b3a]">Yönetici hesabı</Link>
               <Link href="/developer" className="rounded-xl bg-[#ed3447] px-3 py-3 text-center text-xs font-extrabold text-white transition hover:bg-[#d52d3e] sm:col-span-2">Geliştirici programına başvur <span aria-hidden="true">→</span></Link>
             </div>
           </div>

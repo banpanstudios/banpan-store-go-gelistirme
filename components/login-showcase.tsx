@@ -19,6 +19,9 @@ export function LoginShowcase({ loginMessage = 'Her zaman daha ileri', accentCol
       className="login-showcase relative isolate flex min-h-[440px] flex-col justify-between overflow-hidden bg-[#080b10] px-6 py-7 text-white sm:min-h-[560px] sm:px-10 sm:py-9 lg:sticky lg:top-0 lg:h-screen lg:min-h-[700px] lg:px-12 lg:py-10"
       style={{ '--showcase-accent': accentColor } as CSSProperties}
     >
+      <video className="showcase-bg-video" autoPlay muted loop playsInline preload="metadata" poster="/images/login-video/login-showcase-poster.jpg" aria-hidden="true" tabIndex={-1}>
+        <source src="/videos/login-showcase.mp4" type="video/mp4" />
+      </video>
       <div className="showcase-watermark" aria-hidden="true">
         {watermarkRows.map((row) => <p key={row}>BANPAN Developer <span>·</span> BANPAN Developer <span>·</span> BANPAN Developer</p>)}
       </div>
