@@ -8,7 +8,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 
-export const metadata: Metadata = { title: 'Mağaza bildirimleri | BANPAN Store Go', description: 'Mağaza yöneticilerinin paylaştığı resmi duyurular.' }
+export const metadata: Metadata = { title: 'Mağaza bildirimleri | BANPAN Store Go', description: 'Mağaza bildirim paneli | Burayı düzenli kontrol etmenizi öneririz.' }
 
 export default async function NotificationsPage() {
   const session = await auth.api.getSession({ headers: await headers() })

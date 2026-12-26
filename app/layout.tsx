@@ -9,7 +9,7 @@ const playFont = Roboto({ subsets: ['latin', 'latin-ext'], variable: '--font-pla
 
 export const metadata: Metadata = {
   title: 'BANPAN Store Go | Oyun ve uygulama mağazası',
-  description: 'BANPAN Store Go’da oyunları ve güvenilir uygulamaları keşfet, Crex puanları kazan ve mağaza yardımcısından destek al.',
+  description: 'BANPAN Store Go’da uygulamaları keşfedin, indirin, yayımlayın ve fazlasını yapın.',
   generator: 'v0.app',
   icons: {
     icon: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/3-aeyTdWalbsgRugOjdYGLoi21v287lY.png',
