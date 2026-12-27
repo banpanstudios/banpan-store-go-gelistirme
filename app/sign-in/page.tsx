@@ -35,11 +35,12 @@ export default async function SignIn() {
           <section className="auth-video-hero" aria-label="BANPAN Store Go tanıtımı">
             <p className="auth-video-eyebrow">Düşünüyorum. Üretiyorum. İlerliyorum.</p>
             <h1 className="auth-video-title">{loginMessage}</h1>
-            <p className="auth-video-copy">BANPAN Store Go ile uygulamaları keşfet, oyunlara dal, Crex puanları kazan ve güvenle yükle. Giriş ekranındaki video artık tüm ekranı kaplıyor.</p>
+            <p className="auth-video-copy">İndirilmer, bağımsız uygulamalar, popüler ve istediğiniz herşeye varana kadar.</p>
             <ul className="auth-video-points">
               <li>Güvenli giriş ve korumalı hesap</li>
               <li>Crex puanları ve sponsorlu reklamlar</li>
               <li>Geliştiriciler için yayıncı stüdyosu</li>
+              <li>Her ne arıyorsan burada fazlası ile var<li>
             </ul>
           </section>
 
