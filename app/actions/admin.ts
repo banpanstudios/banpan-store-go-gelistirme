@@ -3,8 +3,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies, headers } from 'next/headers'
 import { db } from '@/lib/db'
-import { adminSettings, apps, crexFonts, publishRequests, storeAccountModerationEvents, storeNotifications, storeUpdates, user } from '@/lib/db/schema'
-import { and, desc, eq, or } from 'drizzle-orm'
+import { adminSettings, apps, crexFonts, crexLedger, publishRequests, storeAccountModerationEvents, storeAds, storeNotifications, storeUpdates, user } from '@/lib/db/schema'
+import { and, desc, eq, or, sql } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { verifyAdminChallenge } from '@/lib/admin-captcha'
@@ -296,10 +296,11 @@ export async function updateAdminSettings(formData: FormData) {
   const supportEmail = String(formData.get('supportEmail') ?? '').trim().toLowerCase()
   const storeAnnouncement = String(formData.get('storeAnnouncement') ?? '').trim()
   const gameRotationMinutes = Number(formData.get('gameRotationMinutes'))
+  const adHourPrice = Number(formData.get('adHourPrice'))
   const storeAccent = String(formData.get('storeAccent') ?? '').trim()
   const loginMessage = String(formData.get('loginMessage') ?? '').trim()
-  if (accountPurpose.length < 10 || accountPurpose.length > 500 || supportAddress.length > 180 || supportPhone.length > 40 || storeAnnouncement.length > 180 || !Number.isSafeInteger(gameRotationMinutes) || gameRotationMinutes < 1 || gameRotationMinutes > 60 || !/^#[0-9a-fA-F]{6}$/.test(storeAccent) || loginMessage.length < 4 || loginMessage.length > 120) {
-    throw new Error('Mağaza bilgilerini, vurgu rengini, giriş mesajını ve görsel döngüsü süresini kontrol edin.')
+  if (accountPurpose.length < 10 || accountPurpose.length > 500 || supportAddress.length > 180 || supportPhone.length > 40 || storeAnnouncement.length > 180 || !Number.isSafeInteger(gameRotationMinutes) || gameRotationMinutes < 1 || gameRotationMinutes > 60 || !Number.isSafeInteger(adHourPrice) || adHourPrice < 1 || adHourPrice > 1000 || !/^#[0-9a-fA-F]{6}$/.test(storeAccent) || loginMessage.length < 4 || loginMessage.length > 120) {
+    throw new Error('Mağaza bilgilerini, vurgu rengini, giriş mesajını, görsel döngüsü süresini ve saatlik reklam ücretini kontrol edin.')
   }
   if (supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) throw new Error('Destek e-posta adresi geçersiz.')
   const rawStoreStyle = String(formData.get('storeStyle') ?? 'hazir')
@@ -329,6 +330,7 @@ export async function updateAdminSettings(formData: FormData) {
     crexCardEnabled: formData.get('crexCardEnabled') === 'on',
     crexAdsEnabled: formData.get('crexAdsEnabled') === 'on',
     animationsEnabled: formData.get('animationsEnabled') === 'on',
+    adHourPrice,
     gameRotationMinutes,
     storeStyle,
     storeStyleUpdatedAt: styleChanged || !existingSettings ? new Date() : existingSettings.storeStyleUpdatedAt,
@@ -361,15 +363,16 @@ export async function getAdminData() {
     db.select({ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified, isSuspended: user.isSuspended, isClosed: user.isClosed, banReason: user.banReason, badge: user.badge, createdAt: user.createdAt }).from(user).orderBy(user.createdAt),
     db.select().from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1),
   ])
-  const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true, downloadReward: 2, purchaseReward: 4, accountPurpose: 'Hesaplar uygulama ve oyunları keşfetmek, Crex puanları kazanıp kullanmak ve güvenilir ürünler yayımlamak için açılır.', supportAddress: 'Türkiye', supportPhone: '', supportEmail: 'support@banpansoftware.com', storeAnnouncement: 'BANPAN Store Go’da keşfet, kazan ve paylaş.', storeAccent: '#58c8f4', loginMessage: 'Her zaman daha ileri', crexCardEnabled: true, crexAdsEnabled: true, animationsEnabled: true, gameRotationMinutes: 5, storeStyle: 'hazir', storeStyleUpdatedAt: new Date(), transitionDurationMs: 320, launchDurationMs: 4000, adminPortalUrl: DEFAULT_ADMIN_PORTAL_URL }
+  const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true, downloadReward: 2, purchaseReward: 4, accountPurpose: 'Hesaplar uygulama ve oyunları keşfetmek, Crex puanları kazanıp kullanmak ve güvenilir ürünler yayımlamak için açılır.', supportAddress: 'Türkiye', supportPhone: '', supportEmail: 'support@banpansoftware.com', storeAnnouncement: 'BANPAN Store Go’da keşfet, kazan ve paylaş.', storeAccent: '#58c8f4', loginMessage: 'Her zaman daha ileri', crexCardEnabled: true, crexAdsEnabled: true, adHourPrice: 4, animationsEnabled: true, gameRotationMinutes: 5, storeStyle: 'hazir', storeStyleUpdatedAt: new Date(), transitionDurationMs: 320, launchDurationMs: 4000, adminPortalUrl: DEFAULT_ADMIN_PORTAL_URL }
   const pendingApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, createdAt: apps.createdAt, category: apps.category, description: apps.description, version: apps.version, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(eq(apps.status, 'pending_review'))
-  const [publishedApps, managedApps, pendingFonts] = await Promise.all([
+  const [publishedApps, managedApps, pendingFonts, ads] = await Promise.all([
     db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt }).from(apps).where(eq(apps.status, 'published')),
-    db.select({ id: apps.id, name: apps.name, slug: apps.slug, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, createdAt: apps.createdAt, category: apps.category, version: apps.version, storeHiddenUntil: apps.storeHiddenUntil, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).orderBy(desc(apps.createdAt)),
+    db.select({ id: apps.id, name: apps.name, slug: apps.slug, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, createdAt: apps.createdAt, category: apps.category, version: apps.version, source: apps.source, storeHiddenUntil: apps.storeHiddenUntil, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).orderBy(desc(apps.createdAt)),
     db.select({ id: crexFonts.id, ownerId: crexFonts.ownerId, name: crexFonts.name, description: crexFonts.description, fileUrl: crexFonts.fileUrl, previewUrl: crexFonts.previewUrl, productType: crexFonts.productType, price: crexFonts.price, ownerName: user.name, ownerEmail: user.email }).from(crexFonts).leftJoin(user, eq(user.id, crexFonts.ownerId)).where(eq(crexFonts.status, 'pending')),
+    db.select({ id: storeAds.id, userId: storeAds.userId, userName: user.name, userEmail: user.email, title: storeAds.title, tagline: storeAds.tagline, imageUrl: storeAds.imageUrl, targetUrl: storeAds.targetUrl, hours: storeAds.hours, ratePerHour: storeAds.ratePerHour, totalCost: storeAds.totalCost, status: storeAds.status, rejectionReason: storeAds.rejectionReason, startsAt: storeAds.startsAt, endsAt: storeAds.endsAt, createdAt: storeAds.createdAt }).from(storeAds).leftJoin(user, eq(user.id, storeAds.userId)).orderBy(desc(storeAds.createdAt)).limit(100),
   ])
   const updates = await db.select().from(storeUpdates).orderBy(desc(storeUpdates.createdAt))
-  return { users, pendingApps, publishedApps, managedApps, pendingFonts, settings, updates }
+  return { users, pendingApps, publishedApps, managedApps, pendingFonts, settings, updates, ads }
 }
 
 export async function createStoreUpdate(formData: FormData) {
@@ -418,4 +421,114 @@ export async function rejectStoreUpdate(updateId: string, formData: FormData) {
   const rejected = await db.update(storeUpdates).set({ status: 'rejected', rejectionReason: reason, updatedAt: new Date() }).where(and(eq(storeUpdates.id, updateId), eq(storeUpdates.status, 'certification'))).returning({ id: storeUpdates.id })
   if (rejected.length === 0) throw new Error('Güncelleme başka bir yönetici tarafından zaten işlendi.')
   revalidatePath('/admin')
+}
+
+export async function approveStoreAd(adId: string, formData: FormData) {
+  await requireAdminPassword(formData)
+  const now = new Date()
+  const approved = await db.transaction(async (tx) => {
+    const [ad] = await tx.select({ id: storeAds.id, userId: storeAds.userId, title: storeAds.title, hours: storeAds.hours }).from(storeAds).where(and(eq(storeAds.id, adId), eq(storeAds.status, 'pending'))).limit(1)
+    if (!ad) throw new Error('Bu reklam artık inceleme beklemiyor.')
+    const endsAt = new Date(now.getTime() + ad.hours * 60 * 60 * 1000)
+    const updated = await tx.update(storeAds).set({ status: 'approved', startsAt: now, endsAt, moderatedAt: now, rejectionReason: null, updatedAt: now }).where(and(eq(storeAds.id, adId), eq(storeAds.status, 'pending'))).returning({ id: storeAds.id })
+    if (updated.length === 0) throw new Error('Reklam başka bir yönetici tarafından zaten işlendi.')
+    await tx.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: ad.userId, senderId: 'storego-admin', kind: 'notice', title: 'Sponsorlu reklamın onaylandı', body: `“${ad.title}” reklamı ana sayfadaki sponsorlu alanda yaklaşık ${ad.hours} saat yayında olacak.` })
+    return { endsAt }
+  })
+  revalidatePath('/')
+  revalidatePath('/advertise')
+  revalidatePath('/admin')
+  revalidatePath('/crex/hesap')
+  return approved
+}
+
+export async function rejectStoreAd(adId: string, formData: FormData) {
+  await requireAdminPassword(formData)
+  const reason = String(formData.get('reason') ?? '').trim()
+  if (reason.length < 5 || reason.length > 500) throw new Error('Ret gerekçesi 5–500 karakter arasında olmalı.')
+  const now = new Date()
+  await db.transaction(async (tx) => {
+    const [ad] = await tx.select({ id: storeAds.id, userId: storeAds.userId, title: storeAds.title, totalCost: storeAds.totalCost }).from(storeAds).where(and(eq(storeAds.id, adId), eq(storeAds.status, 'pending'))).limit(1)
+    if (!ad) throw new Error('Bu reklam artık inceleme beklemiyor.')
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ad.userId}))`)
+    const updated = await tx.update(storeAds).set({ status: 'rejected', rejectionReason: reason, moderatedAt: now, updatedAt: now }).where(and(eq(storeAds.id, adId), eq(storeAds.status, 'pending'))).returning({ id: storeAds.id })
+    if (updated.length === 0) throw new Error('Reklam başka bir yönetici tarafından zaten işlendi.')
+    await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId: ad.userId, amount: ad.totalCost, reason: 'ad_refund', referenceId: ad.id })
+    await tx.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: ad.userId, senderId: 'storego-admin', kind: 'notice', title: 'Sponsorlu reklamın onaylanmadı', body: `“${ad.title}” reklamı yayına alınmadı. ${ad.totalCost} Crex ödemen hesabına iade edildi. Gerekçe: ${reason}` })
+  })
+  revalidatePath('/')
+  revalidatePath('/advertise')
+  revalidatePath('/admin')
+  revalidatePath('/crex/hesap')
+}
+
+export async function adminCreatePublishedApp(formData: FormData) {
+  await requireAdminPassword(formData)
+  const name = String(formData.get('name') ?? '').trim()
+  const category = String(formData.get('category') ?? '').trim()
+  const description = String(formData.get('description') ?? '').trim()
+  const version = String(formData.get('version') ?? '').trim()
+  const packageInput = String(formData.get('packageUrl') ?? '').trim()
+  if (name.length < 2 || name.length > 80) throw new Error('Uygulama adı 2–80 karakter arasında olmalı.')
+  if (category.length < 2 || category.length > 40) throw new Error('Kategori seçimi geçersiz.')
+  if (description.length < 10 || description.length > 2000) throw new Error('Açıklama 10–2000 karakter arasında olmalı.')
+  if (!/^\d+\.\d+\.\d+([-.][a-zA-Z0-9.-]+)?$/.test(version)) throw new Error('Sürüm 1.2.3 biçiminde olmalı.')
+
+  let packageUrl: string | null = null
+  let packageFileName = ''
+  let packageFormat = 'Yönetici yüklemesi'
+  let packageName = ''
+  if (packageInput) {
+    let parsed: URL
+    try { parsed = new URL(packageInput) } catch { throw new Error('Yönetici paketi adresi geçersiz.') }
+    const extension = parsed.pathname.match(/\.(msix|zip)$/i)?.[1]?.toLowerCase()
+    if (parsed.protocol !== 'https:' || parsed.port || parsed.username || parsed.password || parsed.search || parsed.hash || !parsed.hostname.endsWith('.public.blob.vercel-storage.com') || !parsed.pathname.startsWith('/packages/admin/') || !extension) {
+      throw new Error('Yönetici paketi güvenli mağaza alanına yüklenmiş MSIX veya ZIP dosyası olmalı.')
+    }
+    packageUrl = parsed.href
+    packageFileName = decodeURIComponent(parsed.pathname.split('/').pop() ?? '')
+    if (!packageFileName || packageFileName.length > 180 || /[\\/\u0000-\u001f]/.test(packageFileName)) throw new Error('Paket dosya adı geçersiz.')
+    packageFormat = extension === 'msix' ? 'MSIX' : 'PWA ZIP'
+    packageName = packageFileName.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 100) || 'admin-package'
+  }
+
+  const id = crypto.randomUUID()
+  const baseSlug = name.toLocaleLowerCase('tr-TR').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'uygulama'
+  const slug = `${baseSlug}-${id.slice(0, 6)}`
+  const answers = {
+    submissionId: `ADMIN-${id.slice(0, 8).toUpperCase()}`,
+    packageName,
+    packageFileName,
+    packageFormat,
+    packageFormatVerified: true,
+    packageSignatureVerified: true,
+    packageReason: 'Yönetici tarafından doğrudan mağazaya yüklendi.',
+    content: description,
+    privacy: 'Yönetici yüklemesi',
+    permissions: '',
+    support: '',
+    developerName: 'BANPAN Store',
+    developerLogo: '',
+    reason: description,
+    highlights: name,
+    copyright: 'BANPAN Corporation',
+    legalTerms: '',
+    ageRating: '',
+    policyUrl: '',
+    collectedData: '',
+    pricing: 'Ücretsiz',
+    crexPrice: 0,
+    inAppPurchases: 'Hayır',
+    regions: 'Tüm ülkeler',
+    previewUrl: '',
+  }
+  await db.transaction(async (tx) => {
+    await tx.insert(apps).values({ id, userId: 'storego-admin', source: 'admin', name, slug, category, description, icon: name.slice(0, 1).toLocaleUpperCase('tr-TR'), version, packageUrl, packageName, packageFileName, packageFormat, packageFormatVerified: true, packageSignatureVerified: true, status: 'published', reviewStage: 'published' })
+    await tx.insert(publishRequests).values({ id: crypto.randomUUID(), appId: id, userId: 'storego-admin', answers, status: 'approved' })
+  })
+  revalidatePath('/')
+  revalidatePath('/apps')
+  revalidatePath('/games')
+  revalidatePath('/admin')
+  return { ok: true as const, id, slug }
 }

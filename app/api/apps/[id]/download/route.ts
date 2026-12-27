@@ -17,7 +17,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   const { id } = await params
   const [app] = await db
-    .select({ id: apps.id, ownerId: apps.userId, name: apps.name, packageUrl: apps.packageUrl, answers: publishRequests.answers })
+    .select({ id: apps.id, ownerId: apps.userId, name: apps.name, packageUrl: apps.packageUrl, source: apps.source, answers: publishRequests.answers })
     .from(apps)
     .leftJoin(publishRequests, eq(publishRequests.appId, apps.id))
     .where(and(eq(apps.id, id), eq(apps.status, 'published'), or(isNull(apps.storeHiddenUntil), lte(apps.storeHiddenUntil, new Date()))))
@@ -44,14 +44,18 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   }
 
   const extension = packageUrl.pathname.match(/\.(msix|zip)$/i)?.[1]?.toLowerCase()
-  if (packageUrl.protocol !== 'https:' || packageUrl.port || packageUrl.username || packageUrl.password || packageUrl.search || packageUrl.hash || !packageUrl.hostname.endsWith('.public.blob.vercel-storage.com') || !packageUrl.pathname.startsWith('/packages/') || !extension) {
+  const adminUploaded = app.source === 'admin'
+  const allowedPrefix = adminUploaded ? '/packages/admin/' : '/packages/'
+  if (packageUrl.protocol !== 'https:' || packageUrl.port || packageUrl.username || packageUrl.password || packageUrl.search || packageUrl.hash || !packageUrl.hostname.endsWith('.public.blob.vercel-storage.com') || !packageUrl.pathname.startsWith(allowedPrefix) || !extension) {
     return Response.json({ error: 'Uygulama paketi yalnızca geçerli MSIX veya PWA ZIP olabilir.' }, { status: 502 })
   }
-  try {
-    const packageFileName = packageUrl.pathname.split('/').pop() ?? ''
-    await verifyPackageArtifact(packageUrl.toString(), packageFileName)
-  } catch {
-    return Response.json({ error: 'Uygulama paketi MSIX/PWA ön işlem denetimini geçemedi.' }, { status: 502 })
+  if (!adminUploaded) {
+    try {
+      const packageFileName = packageUrl.pathname.split('/').pop() ?? ''
+      await verifyPackageArtifact(packageUrl.toString(), packageFileName)
+    } catch {
+      return Response.json({ error: 'Uygulama paketi MSIX/PWA ön işlem denetimini geçemedi.' }, { status: 502 })
+    }
   }
 
   let packageResponse: Response

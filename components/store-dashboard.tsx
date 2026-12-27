@@ -7,6 +7,7 @@ import { authClient } from '@/lib/auth-client'
 import { useState } from 'react'
 import { BadgeCheck, Bell, Check, FileCheck2, KeyRound, LockKeyhole, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { PlayStore } from '@/components/play/play-store'
+import type { PlayAd } from '@/components/play/ad-rail'
 import { TwoFactorSettings } from '@/components/two-factor-settings'
 
 const appCategories = ['Üretkenlik', 'Tasarım', 'İletişim', 'İş', 'Eğitim', 'Finans', 'Sağlık', 'Fotoğraf', 'Video', 'Müzik', 'Oyun', 'Spor', 'Alışveriş', 'Seyahat', 'Haberler', 'Hava durumu', 'Kitaplar', 'Çizim', 'Geliştirici araçları', 'Verimlilik', 'Sosyal', 'Eğlence', 'Yaşam tarzı', 'Çocuk', 'Aile', 'Yapay zeka', 'Bulut depolama', 'Güvenlik', 'VPN', 'Şifre yöneticisi', 'Takvim', 'Görev yönetimi', 'Notlar', 'E-posta', 'Tarayıcı', 'Haritalar', 'Ulaşım', 'Yemek', 'Tarif', 'Alışkanlık', 'Meditasyon', 'Dil öğrenme', 'Sözlük', 'Bilim', 'Hukuk', 'Kamu', 'İklim', 'Hava', 'Kariyer', 'İK', 'Pazarlama', 'Satış', 'Müşteri hizmetleri', 'Muhasebe', 'Proje yönetimi', 'İşbirliği', 'Toplantı', 'Sunum', 'Veri analizi', 'Kodlama', 'Test', 'DevOps', 'İşletim sistemi', 'Masaüstü', 'Mobil', 'Erişilebilirlik', 'Açık kaynak', 'Kurumsal', 'Kişisel finans', 'Çocuk eğitimi', 'Diğer']
@@ -24,10 +25,10 @@ type UserSettings = { twoFactorEnabled: boolean; passkeysEnabled: boolean; notif
 type InboxItem = { id: string; kind: string; title: string; body: string; readAt: Date | null; createdAt: Date }
 
 type CrexData = { balance: number; downloadReward: number; purchaseReward: number; transactions: { id: string; amount: number; reason: string; createdAt: Date }[] }
-type StoreSettings = { accountPurpose: string; supportAddress: string; supportPhone: string; supportEmail: string; storeAnnouncement: string; storeAccent: string; crexCardEnabled: boolean; crexAdsEnabled: boolean; animationsEnabled: boolean; gameRotationMinutes: number }
+type StoreSettings = { accountPurpose: string; supportAddress: string; supportPhone: string; supportEmail: string; storeAnnouncement: string; storeAccent: string; crexCardEnabled: boolean; crexAdsEnabled: boolean; adHourPrice: number; animationsEnabled: boolean; gameRotationMinutes: number }
 type ContactDetails = { userId: string; phone: string; addressLine: string; city: string; country: string; crexAccountEnabled: boolean; updatedAt: Date }
 
-export function StoreDashboard({ user, apps, publishedApps, initialSettings, initialNotifications, initialContactDetails, crexAccountReady, crex, storeSettings }: { user: { id: string; name: string; email: string; twoFactorEnabled: boolean }; apps: OwnedApp[]; publishedApps: PublishedApp[]; initialSettings: UserSettings | null; initialNotifications: InboxItem[]; initialContactDetails: ContactDetails | null; crexAccountReady: boolean; crex: CrexData; storeSettings: StoreSettings }) {
+export function StoreDashboard({ user, apps, publishedApps, activeAds, initialSettings, initialNotifications, initialContactDetails, crexAccountReady, crex, storeSettings }: { user: { id: string; name: string; email: string; twoFactorEnabled: boolean }; apps: OwnedApp[]; publishedApps: PublishedApp[]; activeAds: PlayAd[]; initialSettings: UserSettings | null; initialNotifications: InboxItem[]; initialContactDetails: ContactDetails | null; crexAccountReady: boolean; crex: CrexData; storeSettings: StoreSettings }) {
   const [view, setView] = useState<'none' | 'create' | 'publish'>('none')
   const [selected, setSelected] = useState('')
   const [query, setQuery] = useState('')
@@ -87,6 +88,7 @@ export function StoreDashboard({ user, apps, publishedApps, initialSettings, ini
       user={{ id: user.id, name: user.name, email: user.email }}
       apps={apps}
       publishedApps={publishedApps}
+      activeAds={activeAds}
       query={query}
       onQueryChange={setQuery}
       category={category}

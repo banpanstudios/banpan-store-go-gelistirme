@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { ArrowDownLeft, ArrowUpRight, Coins, ExternalLink } from 'lucide-react'
 import { CrexAccountEnrollment } from '@/components/crex-account-enrollment'
 import { DailyCrexClaim } from '@/components/daily-crex-claim'
-import type { CrexContactDetails } from '@/lib/crex-account'
+import { crexTransactionLabels, type CrexContactDetails } from '@/lib/crex-account'
 
 type CrexTransaction = { id: string; amount: number; reason: string; createdAt: Date }
 
@@ -16,13 +16,7 @@ type CrexPointsPanelProps = {
   contactDetails: CrexContactDetails
 }
 
-const transactionLabels: Record<string, string> = {
-  download_reward: 'Uygulama indirme ödülü',
-  purchase_reward: 'Satın alma ödülü',
-  daily_claim: '12 saatlik Crex ödülü',
-  app_purchase: 'Uygulama satın alımı',
-  font_purchase: 'Yazı tipi satın alımı',
-}
+const transactionLabels = crexTransactionLabels
 
 const pointRules = [
   { action: 'Yayınlanmış bir uygulamayı indirme', reward: (downloadReward: number) => `+${downloadReward} Crex`, note: 'Kullanıcı başına, uygulama başına bir kez' },
@@ -39,9 +33,14 @@ export function CrexPointsPanel({ balance, downloadReward, purchaseReward, trans
           <h2 id="crex-points-title" className="mt-2 text-2xl font-black tracking-[-.04em] text-white sm:text-3xl">Puan kazan, mağazada kullan.</h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-400">Crex hesabı açarak puan kurallarını ve bakiyeni görüntüleyebilirsin.</p>
         </div>
-        <Link href="/crex" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-zinc-200 transition hover:border-[#62d3fa]/50 hover:text-[#8ce1ff]">
-          Crex mağazasına git <ExternalLink aria-hidden="true" className="size-4" />
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/crex/hesap" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#62d3fa]/40 bg-[#62d3fa]/10 px-4 text-sm font-semibold text-[#8ce1ff] transition hover:border-[#62d3fa]/70 hover:bg-[#62d3fa]/20">
+            Crex hesap merkezi <ExternalLink aria-hidden="true" className="size-4" />
+          </Link>
+          <Link href="/crex" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-zinc-200 transition hover:border-[#62d3fa]/50 hover:text-[#8ce1ff]">
+            Crex mağazasına git <ExternalLink aria-hidden="true" className="size-4" />
+          </Link>
+        </div>
       </div>
 
       {!crexAccountReady ? <CrexAccountEnrollment contactDetails={contactDetails} /> : <>

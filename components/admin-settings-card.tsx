@@ -18,6 +18,7 @@ type AdminSettings = {
   loginMessage: string
   crexCardEnabled: boolean
   crexAdsEnabled: boolean
+  adHourPrice: number
   animationsEnabled: boolean
   gameRotationMinutes: number
   storeStyle: string
@@ -95,6 +96,7 @@ export function AdminSettingsCard({ settings }: { settings: AdminSettings }) {
             <SettingsField label="Uygulama indirme ödülü (Crex)" hint="Kullanıcı başına, uygulama başına bir kez verilir."><input type="number" name="downloadReward" min="0" max="10000" step="1" required defaultValue={settings.downloadReward} className="admin-input h-11 rounded-xl border px-3" /></SettingsField>
             <SettingsField label="Uygulama satın alma ödülü (Crex)" hint="Her başarılı satın alımda verilir."><input type="number" name="purchaseReward" min="0" max="10000" step="1" required defaultValue={settings.purchaseReward} className="admin-input h-11 rounded-xl border px-3" /></SettingsField>
             <SettingsField label="Vitrin döngüsü (dakika)" hint="Varsayılan: 5 dakika."><input type="number" name="gameRotationMinutes" min="1" max="60" step="1" required defaultValue={settings.gameRotationMinutes} className="admin-input h-11 rounded-xl border px-3" /></SettingsField>
+            <SettingsField label="Sponsorlu reklam saatlik ücreti (Crex)" hint="Ana sayfa sağındaki sponsorlu alan için 1 saatlik yayın ücreti. Varsayılan: 4 Crex."><input type="number" name="adHourPrice" min="1" max="1000" step="1" required defaultValue={settings.adHourPrice} className="admin-input h-11 rounded-xl border px-3" /></SettingsField>
           </div>
           <div className="grid gap-3">
             <Toggle name="crexCardEnabled" title="BANPAN Pay sanal mağaza kartı" description="Crex bakiyesini mağaza içi harcama için gösterir; gerçek ödeme kartı değildir." checked={settings.crexCardEnabled} />
