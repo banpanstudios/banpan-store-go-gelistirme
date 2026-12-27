@@ -40,7 +40,7 @@ export default async function SignIn() {
               <li>Güvenli giriş ve korumalı hesap</li>
               <li>Crex puanları ve sponsorlu reklamlar</li>
               <li>Geliştiriciler için yayıncı stüdyosu</li>
-              <li>Her ne arıyorsan burada fazlası ile var<li>
+              <li>Her ne arıyorsan burada fazlası ile var</li>
             </ul>
           </section>
 
