@@ -39,6 +39,16 @@ export type PlayOwnedApp = {
   packageUrl?: string | null
 }
 
+function PlayMarquee({ announcement }: { announcement: string }) {
+  const items = [announcement || 'BANPAN Store Go', 'BANPAN Developer', 'Her zaman daha ileri', 'Crex kazan, mağazada harca']
+  const row = <>{items.map((item, index) => <span key={`${item}-${index}`} className="play-marquee-item"><b>{item}</b><i aria-hidden="true">·</i></span>)}</>
+  return (
+    <div className="play-marquee" role="region" aria-label="Mağaza duyuruları">
+      <div className="play-marquee-track"><div className="play-marquee-group">{row}</div><div className="play-marquee-group" aria-hidden="true">{row}</div></div>
+    </div>
+  )
+}
+
 export type PlayStoreSettings = {
   accountPurpose: string
   supportAddress: string
@@ -178,6 +188,7 @@ export function PlayStore({ user, apps, publishedApps, activeAds, query, onQuery
 
   return (
     <>
+      <PlayMarquee announcement={storeSettings.storeAnnouncement} />
       <header className="play-topbar">
         <div className="play-topbar-inner">
           <Link href="/" className="play-logo" aria-label="BANPAN Store Go ana sayfa">

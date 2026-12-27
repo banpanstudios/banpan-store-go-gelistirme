@@ -4,6 +4,12 @@ import { Roboto } from 'next/font/google'
 import './globals.css'
 import { StoreExperience } from '@/components/store-experience'
 import { getStoreRuntime } from '@/lib/store-settings'
+import { auth } from '@/lib/auth'
+import { db } from '@/lib/db'
+import { userSettings } from '@/lib/db/schema'
+import { eq } from 'drizzle-orm'
+import { headers } from 'next/headers'
+import { normalizeStoreTheme } from '@/lib/store-style'
 
 const playFont = Roboto({ subsets: ['latin', 'latin-ext'], variable: '--font-play', display: 'swap' })
 
@@ -25,16 +31,27 @@ export const viewport: Viewport = {
   ],
 }
 
+async function getInitialTheme() {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() })
+    if (!session?.user) return 'transparent'
+    const [row] = await db.select({ theme: userSettings.theme }).from(userSettings).where(eq(userSettings.userId, session.user.id)).limit(1)
+    return normalizeStoreTheme(row?.theme)
+  } catch {
+    return 'transparent'
+  }
+}
+
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const storeRuntime = await getStoreRuntime()
+  const [storeRuntime, initialTheme] = await Promise.all([getStoreRuntime(), getInitialTheme()])
   return (
     <html lang="tr" className="bg-background" suppressHydrationWarning>
       <body className={`${playFont.variable} antialiased`} suppressHydrationWarning>
-        <StoreExperience runtime={storeRuntime}>{children}</StoreExperience>
+        <StoreExperience runtime={storeRuntime} initialTheme={initialTheme}>{children}</StoreExperience>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

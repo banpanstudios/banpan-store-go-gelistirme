@@ -3,8 +3,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies, headers } from 'next/headers'
 import { db } from '@/lib/db'
-import { adminSettings, apps, authenticodeJobs, crexFonts, crexLedger, developerIdentities, developerKeyHistory, digitalSignatures, packageSecurityAnalyses, publisherProfiles, publishRequests, securityAuditLogs, signingCertificates, storeAccountModerationEvents, storeAds, storeNotifications, storeUpdates, user } from '@/lib/db/schema'
-import { and, desc, eq, or, sql } from 'drizzle-orm'
+import { adminSettings, appReviews, apps, authenticodeJobs, crexFonts, crexLedger, developerIdentities, developerKeyHistory, digitalSignatures, packageSecurityAnalyses, publisherProfiles, publishRequests, securityAuditLogs, signingCertificates, storeAccountModerationEvents, storeAds, storeNotifications, storeUpdates, user } from '@/lib/db/schema'
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { verifyAdminChallenge } from '@/lib/admin-captcha'
@@ -290,10 +290,22 @@ export async function sendAdminMessage(formData: FormData) {
   const title = String(formData.get('title') ?? '').trim()
   const body = String(formData.get('body') ?? '').trim()
   if (!['notice', 'message'].includes(kind) || title.length < 2 || title.length > 120 || body.length < 2 || body.length > 2000) throw new Error('Bildirim bilgileri geçersiz.')
-  const recipients = recipient === 'all'
-    ? await db.select({ id: user.id }).from(user).where(and(eq(user.isSuspended, false), eq(user.isClosed, false)))
-    : await db.select({ id: user.id }).from(user).where(eq(user.id, recipient)).limit(1)
-  if (!recipients.length) throw new Error('Alıcı hesap bulunamadı.')
+  let recipients: { id: string }[]
+  if (recipient === 'all') {
+    recipients = await db.select({ id: user.id }).from(user).where(and(eq(user.isSuspended, false), eq(user.isClosed, false)))
+  } else if (recipient === 'developers') {
+    const [appOwners, identities] = await Promise.all([
+      db.selectDistinct({ id: apps.userId }).from(apps),
+      db.select({ id: developerIdentities.userId }).from(developerIdentities),
+    ])
+    const developerIds = Array.from(new Set([...appOwners, ...identities].map((row) => row.id).filter(Boolean)))
+    recipients = developerIds.length === 0
+      ? []
+      : await db.select({ id: user.id }).from(user).where(and(inArray(user.id, developerIds), eq(user.isSuspended, false), eq(user.isClosed, false)))
+  } else {
+    recipients = await db.select({ id: user.id }).from(user).where(eq(user.id, recipient)).limit(1)
+  }
+  if (!recipients.length) throw new Error(recipient === 'developers' ? 'Bildirim gönderilecek geliştirici hesabı bulunamadı.' : 'Alıcı hesap bulunamadı.')
   await db.insert(storeNotifications).values(recipients.map((target) => ({ id: crypto.randomUUID(), userId: target.id, senderId: 'storego-admin', kind, title, body })))
   try {
     await sendPushNotices(recipients.map((target) => ({ userId: target.id, title, body })))
@@ -403,7 +415,22 @@ export async function getAdminData() {
     db.select({ id: securityAuditLogs.id, actor: securityAuditLogs.actor, actorId: securityAuditLogs.actorId, action: securityAuditLogs.action, targetType: securityAuditLogs.targetType, targetId: securityAuditLogs.targetId, severity: securityAuditLogs.severity, outcome: securityAuditLogs.outcome, message: securityAuditLogs.message, createdAt: securityAuditLogs.createdAt }).from(securityAuditLogs).orderBy(desc(securityAuditLogs.createdAt)).limit(150),
     db.select({ id: packageSecurityAnalyses.id, appId: packageSecurityAnalyses.appId, packageFileName: packageSecurityAnalyses.packageFileName, detectedFileType: packageSecurityAnalyses.detectedFileType, fileSize: packageSecurityAnalyses.fileSize, sha256: packageSecurityAnalyses.sha256, passed: packageSecurityAnalyses.passed, failureReason: packageSecurityAnalyses.failureReason, manifest: packageSecurityAnalyses.manifest, checks: packageSecurityAnalyses.checks, createdAt: packageSecurityAnalyses.createdAt }).from(packageSecurityAnalyses).orderBy(desc(packageSecurityAnalyses.createdAt)).limit(40),
   ])
-  return { users, pendingApps, publishedApps, managedApps, pendingFonts, settings, updates, ads, developerIdentities: developerIdentityRows, developerKeys, digitalSignatures: digitalSignatureRows, authenticodeJobs: authenticodeJobRows, certificates, publishers, auditLogs, analyses }
+  const recentReviews = await db.select({ id: appReviews.id, appId: appReviews.appId, appName: apps.name, appSlug: apps.slug, userName: user.name, rating: appReviews.rating, comment: appReviews.comment, developerReply: appReviews.developerReply, createdAt: appReviews.createdAt }).from(appReviews).leftJoin(apps, eq(apps.id, appReviews.appId)).leftJoin(user, eq(user.id, appReviews.userId)).orderBy(desc(appReviews.createdAt)).limit(60)
+  return { users, pendingApps, publishedApps, managedApps, pendingFonts, settings, updates, ads, reviews: recentReviews, developerIdentities: developerIdentityRows, developerKeys, digitalSignatures: digitalSignatureRows, authenticodeJobs: authenticodeJobRows, certificates, publishers, auditLogs, analyses }
+}
+
+export async function adminReplyToReview(formData: FormData) {
+  await requireAdmin()
+  const reviewId = String(formData.get('reviewId') ?? '').trim()
+  const reply = String(formData.get('reply') ?? '').trim()
+  if (!reviewId || reply.length < 3 || reply.length > 1000) throw new Error('Yanıt 3–1000 karakter arasında olmalı.')
+  const [review] = await db.select({ id: appReviews.id, userId: appReviews.userId, appId: appReviews.appId }).from(appReviews).where(eq(appReviews.id, reviewId)).limit(1)
+  if (!review) throw new Error('Yorum bulunamadı.')
+  const [app] = await db.select({ name: apps.name, slug: apps.slug }).from(apps).where(eq(apps.id, review.appId)).limit(1)
+  await db.update(appReviews).set({ developerReply: reply, updatedAt: new Date() }).where(eq(appReviews.id, reviewId))
+  await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: review.userId, senderId: 'storego-admin', kind: 'notice', title: 'Yorumuna yanıt geldi', body: `${app?.name ?? 'Uygulama'} için yorumuna mağaza ekibi yanıt verdi: ${reply.slice(0, 300)}` })
+  revalidatePath('/admin')
+  if (app?.slug) revalidatePath(`/apps/${app.slug}`)
 }
 
 export async function createStoreUpdate(formData: FormData) {

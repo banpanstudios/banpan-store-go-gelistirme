@@ -22,10 +22,11 @@ export async function updateUserSettings(input: { twoFactorEnabled?: boolean; pa
   const userId = await getUserId()
   const current = await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1)
   if (input.animationSpeed && !['slow', 'normal', 'fast'].includes(input.animationSpeed)) throw new Error('Animasyon hızı seçimi geçersiz.')
-  if (input.theme && !['system', 'white', 'dark', 'light'].includes(input.theme) && !/^personal:#[0-9a-fA-F]{6}$/.test(input.theme)) throw new Error('Mağaza görünümü seçimi geçersiz.')
+  if (input.theme && !['system', 'white', 'dark', 'black', 'light', 'transparent', 'login'].includes(input.theme) && !/^personal:#[0-9a-fA-F]{6}$/.test(input.theme)) throw new Error('Mağaza görünümü seçimi geçersiz.')
   const values = { userId, twoFactorEnabled: input.twoFactorEnabled ?? current[0]?.twoFactorEnabled ?? false, passkeysEnabled: input.passkeysEnabled ?? current[0]?.passkeysEnabled ?? false, notificationsEnabled: input.notificationsEnabled ?? current[0]?.notificationsEnabled ?? true, defenderEnabled: input.defenderEnabled ?? current[0]?.defenderEnabled ?? true, language: input.language ?? current[0]?.language ?? 'tr', theme: input.theme ?? current[0]?.theme ?? 'system', animationSpeed: input.animationSpeed ?? current[0]?.animationSpeed ?? 'normal', updatedAt: new Date() }
   if (current[0]) await db.update(userSettings).set(values).where(eq(userSettings.userId, userId))
   else await db.insert(userSettings).values(values)
+  revalidatePath('/', 'layout')
   return values
 }
 
