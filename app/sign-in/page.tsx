@@ -28,7 +28,7 @@ export default async function SignIn() {
       <div className="auth-video-frame">
         <header className="auth-video-top">
           <Link href="/" aria-label="BANPAN Store Go ana sayfa"><BanpanWordmark inverse /></Link>
-          <span className="thinking-indicator"><span className="thinking-dot" /> BANPAN · TÜRKİYE</span>
+          <span className="thinking-indicator"><span className="thinking-dot" /> BANPAN · TÜRKİYE </span>
         </header>
 
         <div className="auth-video-layout">
