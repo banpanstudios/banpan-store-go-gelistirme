@@ -9,6 +9,7 @@ type AdminOperationsProps = {
   pendingApps: number
   pendingFonts: number
   pendingUpdates: number
+  pendingAds: number
   managedApps: number
   restrictedAccounts: number
   totalAccounts: number
@@ -20,6 +21,7 @@ export function AdminOperations({
   pendingApps,
   pendingFonts,
   pendingUpdates,
+  pendingAds,
   managedApps,
   restrictedAccounts,
   totalAccounts,
@@ -27,7 +29,10 @@ export function AdminOperations({
   verifiedDevelopersRequired,
 }: AdminOperationsProps) {
   const operations: Operation[] = [
+    { label: 'Güvenlik merkezi', detail: 'Geliştirici doğrulama, Authenticode, sertifika', href: '#admin-security' },
     { label: 'Yayın başvuruları', detail: 'Uygulama inceleme kuyruğu', href: '#admin-review-queue', count: pendingApps },
+    { label: 'Sponsorlu reklamlar', detail: 'Reklam inceleme kuyruğu', href: '#admin-ad-review', count: pendingAds },
+    { label: 'Doğrudan uygulama yükle', detail: 'Yönetici olarak anında yayınla', href: '#admin-direct-upload' },
     { label: 'Uygulama kataloğu', detail: 'Yayınları gizle, durdur veya geri yükle', href: '#admin-catalog', count: managedApps },
     { label: 'Crex ürünleri', detail: 'Yazı tipi ve görsel başvuruları', href: '#admin-crex-queue', count: pendingFonts },
     { label: 'Mağaza sürümleri', detail: 'Sertifikasyon ve yayın durumu', href: '#admin-updates', count: pendingUpdates },

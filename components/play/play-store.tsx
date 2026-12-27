@@ -4,11 +4,13 @@ import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bell, BookOpen, Briefcase, Camera, CircleHelp, Code2, Coins, Gamepad2, GraduationCap, HeartPulse, House, Image as ImageIcon,
-  LayoutGrid, LogOut, MessageCircle, Music, Package, PackagePlus, Plane, Search, ShieldCheck, ShoppingBag, Sparkles, Trash2, UserRound, Video, Wallet, X,
+  LayoutGrid, LogOut, Megaphone, MessageCircle, Music, Package, PackagePlus, Plane, Search, ShieldCheck, ShoppingBag, Sparkles, Trash2, UserRound, Video, Wallet, X,
 } from 'lucide-react'
 import { deleteApp } from '@/app/actions/apps'
 import { DailyCrexClaim } from '@/components/daily-crex-claim'
 import { PushNotificationControl } from '@/components/push-notification-control'
+import { PlayAdRail } from '@/components/play/ad-rail'
+import type { PlayAd } from '@/components/play/ad-rail'
 import { PlayAppCard, PlayAppRow, PlayInstallAction, iconTone } from '@/components/play/play-app'
 import type { PlayApp } from '@/components/play/play-app'
 import { PlayFeatured } from '@/components/play/play-featured'
@@ -45,6 +47,7 @@ export type PlayStoreSettings = {
   storeAnnouncement: string
   crexCardEnabled: boolean
   crexAdsEnabled: boolean
+  adHourPrice: number
   animationsEnabled: boolean
   gameRotationMinutes: number
 }
@@ -53,6 +56,7 @@ type PlayStoreProps = {
   user: { id: string; name: string; email: string }
   apps: PlayOwnedApp[]
   publishedApps: PlayPublishedApp[]
+  activeAds: PlayAd[]
   query: string
   onQueryChange: (value: string) => void
   category: string
@@ -102,7 +106,7 @@ function CategoryIcon({ category }: { category: string }) {
   return <ImageIcon aria-hidden="true" />
 }
 
-export function PlayStore({ user, apps, publishedApps, query, onQueryChange, category, onCategoryChange, unreadCount, onOpenInbox, onOpenHelp, onOpenProfile, onCreateApp, notifications, onToggleNotifications, defenderEnabled, onToggleDefender, onLogout, onOpenDeveloper, storeSettings, crex, crexAccountReady }: PlayStoreProps) {
+export function PlayStore({ user, apps, publishedApps, activeAds, query, onQueryChange, category, onCategoryChange, unreadCount, onOpenInbox, onOpenHelp, onOpenProfile, onCreateApp, notifications, onToggleNotifications, defenderEnabled, onToggleDefender, onLogout, onOpenDeveloper, storeSettings, crex, crexAccountReady }: PlayStoreProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const accountRef = useRef<HTMLDivElement>(null)
 
@@ -208,6 +212,12 @@ export function PlayStore({ user, apps, publishedApps, query, onQueryChange, cat
                   <Link role="menuitem" href="/crex" className="play-menu-item" onClick={() => setMenuOpen(false)}>
                     <Coins aria-hidden="true" /> Crex mağazası
                   </Link>
+                  <Link role="menuitem" href="/crex/hesap" className="play-menu-item" onClick={() => setMenuOpen(false)}>
+                    <Wallet aria-hidden="true" /> Crex hesabım
+                  </Link>
+                  <Link role="menuitem" href="/advertise" className="play-menu-item" onClick={() => setMenuOpen(false)}>
+                    <Megaphone aria-hidden="true" /> Sponsorlu reklam ver
+                  </Link>
                   <button type="button" role="menuitem" className="play-menu-item" onClick={() => { setMenuOpen(false); onToggleNotifications() }}>
                     <Bell aria-hidden="true" /> Mağaza bildirimleri <small>{notifications ? 'Açık' : 'Kapalı'}</small>
                   </button>
@@ -237,11 +247,13 @@ export function PlayStore({ user, apps, publishedApps, query, onQueryChange, cat
             <Link href="/games" className="play-rail-link"><Gamepad2 aria-hidden="true" /> Oyunlar</Link>
             <Link href="/apps" className="play-rail-link"><LayoutGrid aria-hidden="true" /> Uygulamalar</Link>
             <Link href="/crex" className="play-rail-link"><Coins aria-hidden="true" /> Crex mağazası</Link>
+            <Link href="/crex/hesap" className="play-rail-link"><Wallet aria-hidden="true" /> Crex hesabım</Link>
           </nav>
           <hr className="play-rail-sep" />
           <nav aria-label="Yayıncı araçları">
             <button type="button" className="play-rail-link" onClick={scrollToPublisher}><Package aria-hidden="true" /> Uygulamalarım</button>
             <button type="button" className="play-rail-link" onClick={onCreateApp}><PackagePlus aria-hidden="true" /> Uygulama yayınla</button>
+            <Link href="/advertise" className="play-rail-link"><Megaphone aria-hidden="true" /> Reklam ver</Link>
             <button type="button" className="play-rail-link" onClick={onOpenHelp}><CircleHelp aria-hidden="true" /> Yardım</button>
           </nav>
           <p className="play-rail-note">BANPAN Store Go<br />BANPAN Corporation markası</p>
@@ -285,6 +297,12 @@ export function PlayStore({ user, apps, publishedApps, query, onQueryChange, cat
           ) : (
             <>
               <PlayFeatured rotationMinutes={storeSettings.gameRotationMinutes} crexAdsEnabled={storeSettings.crexAdsEnabled} />
+
+              {activeAds.length > 0 ? (
+                <div className="play-ad-inline" aria-label="Sponsorlu reklamlar">
+                  <PlayAdRail ads={activeAds} hourPrice={storeSettings.adHourPrice} />
+                </div>
+              ) : null}
 
               {publishedApps.length === 0 ? (
                 <section className="play-section" aria-labelledby="play-empty-title">
@@ -360,7 +378,10 @@ export function PlayStore({ user, apps, publishedApps, query, onQueryChange, cat
                   </div>
                   <div className="play-crex-side">
                     {crexAccountReady ? <p className="play-balance">{crex.balance.toLocaleString('tr-TR')} <small>CREX</small></p> : null}
-                    <Link href="/crex" className="play-btn">{crexAccountReady ? 'Crex mağazasına git' : 'Crex hesabını etkinleştir'}</Link>
+                    <div className="play-crex-actions">
+                      <Link href="/crex" className="play-btn">{crexAccountReady ? 'Crex mağazasına git' : 'Crex hesabını etkinleştir'}</Link>
+                      {crexAccountReady ? <Link href="/crex/hesap" className="play-btn play-btn-outline">Crex hesap merkezi</Link> : null}
+                    </div>
                   </div>
                 </div>
               </section>
@@ -424,6 +445,10 @@ export function PlayStore({ user, apps, publishedApps, query, onQueryChange, cat
             </>
           )}
         </div>
+
+        <aside className="play-adrail" aria-label="Sponsorlu reklamlar">
+          {!searching && !filtering ? <PlayAdRail ads={activeAds} hourPrice={storeSettings.adHourPrice} /> : null}
+        </aside>
       </div>
 
       <nav className="play-bottomnav" aria-label="Mağaza bölümleri">

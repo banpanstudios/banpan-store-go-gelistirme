@@ -29,7 +29,7 @@ export function DeveloperSigningKey({ initialPublicKey }: { initialPublicKey: st
       anchor.click()
       window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
       setPassphrase('')
-      setNotice('Açık anahtar hesabına kaydedildi; şifreli özel anahtar yedeği indirildi. Yedeği ve parolasını ayrı, güvenli yerlerde sakla.')
+      setNotice(publicKey ? 'Yeni açık anahtar kaydedildi; önceki etkin anahtar döndürüldü ve şifreli yeni özel anahtar yedeği indirildi. Yedeği ve parolasını ayrı, güvenli yerlerde sakla.' : 'Açık anahtar hesabına kaydedildi; şifreli özel anahtar yedeği indirildi. Yedeği ve parolasını ayrı, güvenli yerlerde sakla.')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Anahtar çifti oluşturulamadı.')
     } finally {

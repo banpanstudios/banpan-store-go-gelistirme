@@ -9,6 +9,7 @@ import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { isAccountRestricted } from '@/lib/account-access'
 import { hasValidCrexContactDetails } from '@/lib/crex-account'
+import { registerDeveloperKey } from '@/lib/security/developer-registry'
 
 async function getUserId() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -99,15 +100,11 @@ export async function saveDeveloperSigningPublicKey(formData: FormData) {
   } catch {
     throw new Error('Açık anahtar geçersiz. Geliştirici merkezinden yeni Ed25519 anahtarı üret.')
   }
-  const [profile] = await db.select({ userId: developerProfiles.userId }).from(developerProfiles).where(eq(developerProfiles.userId, userId)).limit(1)
-  if (profile) {
-    await db.update(developerProfiles).set({ signingPublicKey: publicKeyPem, updatedAt: new Date() }).where(eq(developerProfiles.userId, userId))
-  } else {
-    const [account] = await db.select({ name: user.name }).from(user).where(eq(user.id, userId)).limit(1)
-    await db.insert(developerProfiles).values({ userId, displayName: account?.name ?? 'Geliştirici', signingPublicKey: publicKeyPem, updatedAt: new Date() })
-  }
+  const [account] = await db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, userId)).limit(1)
+  await registerDeveloperKey({ userId, publicKeyPem, emailVerified: account?.emailVerified ?? false })
   revalidatePath('/developer/settings')
   revalidatePath('/developer/panel')
+  revalidatePath('/publish')
 }
 
 export async function updateAccountProfile(input: { name: string }) {

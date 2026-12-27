@@ -2,6 +2,7 @@
 
 import { buyCrexProduct, submitCrexProduct } from '@/app/actions/crex'
 import { upload } from '@vercel/blob/client'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type FormEvent } from 'react'
 import { Coins, Download, Image as ImageIcon, Type } from 'lucide-react'
@@ -121,8 +122,12 @@ export function CrexShop({ products, ownedProductIds, balance: startingBalance, 
             <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Tasarım pazarı</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">Yazı tiplerini ve özgün görselleri Crex puanlarıyla keşfet, satın al ve indir.</p>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-cyan-200/20 bg-cyan-200/10 px-4 py-2.5 text-sm font-bold text-cyan-100">
-            <Coins aria-hidden="true" className="size-4" /> {balance.toLocaleString('tr-TR')} Crex
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 rounded-full border border-cyan-200/20 bg-cyan-200/10 px-4 py-2.5 text-sm font-bold text-cyan-100">
+              <Coins aria-hidden="true" className="size-4" /> {balance.toLocaleString('tr-TR')} Crex
+            </div>
+            <Link href="/crex/hesap" className="rounded-full border border-cyan-200/30 bg-cyan-200/10 px-4 py-2.5 text-sm font-bold text-cyan-100 transition hover:bg-cyan-200/20">Crex hesap merkezim</Link>
+            <Link href="/advertise" className="rounded-full border border-white/15 px-4 py-2.5 text-sm font-bold text-zinc-200 transition hover:border-cyan-200/40 hover:text-cyan-100">Reklam ver</Link>
           </div>
         </header>
 

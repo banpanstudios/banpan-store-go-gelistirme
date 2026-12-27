@@ -3,18 +3,15 @@
 import { randomInt } from 'node:crypto'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { adminSettings, apps, crexEntitlements, crexFonts, crexLedger, crexPurchases, publishRequests, userContactDetails } from '@/lib/db/schema'
-import { and, desc, eq, isNull, lte, or, sql } from 'drizzle-orm'
-import { hasValidCrexContactDetails, isCrexAccountComplete } from '@/lib/crex-account'
+import { adminSettings, apps, crexCards, crexEntitlements, crexFonts, crexLedger, crexPurchases, crexTransfers, publishRequests, user, userContactDetails } from '@/lib/db/schema'
+import { and, desc, eq, isNull, lte, ne, or, sql } from 'drizzle-orm'
+import { CREX_MAX_ACTIVE_CARDS, createCrexAccountNumber, hasValidCrexContactDetails, isCrexAccountComplete, normalizeCrexAccountNumber } from '@/lib/crex-account'
+import { requireActiveUser, requireCrexAccountFor } from '@/lib/crex-server'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
-import { isAccountRestricted } from '@/lib/account-access'
 
 async function requireUser() {
-  const session = await auth.api.getSession({ headers: await headers() })
-  if (!session?.user) throw new Error('Oturum açmanız gerekiyor.')
-  if (await isAccountRestricted(session.user.id)) throw new Error('Hesap kısıtlı olduğu için bu işlem yapılamıyor.')
-  return session.user.id
+  return requireActiveUser()
 }
 
 async function balanceFor(userId: string) {
@@ -23,8 +20,13 @@ async function balanceFor(userId: string) {
 }
 
 async function requireCrexAccount(userId: string) {
-  const [details] = await db.select({ crexAccountEnabled: userContactDetails.crexAccountEnabled, phone: userContactDetails.phone, addressLine: userContactDetails.addressLine, city: userContactDetails.city, country: userContactDetails.country }).from(userContactDetails).where(eq(userContactDetails.userId, userId)).limit(1)
-  if (!isCrexAccountComplete(details)) throw new Error('Crex puanlarını kullanmak için telefon, ülke, şehir/bölge ve adres bölgesi bilgileriyle Crex hesabı açmalısın.')
+  return requireCrexAccountFor(userId)
+}
+
+function generateCrexCardNumber() {
+  let digits = '541275'
+  for (let index = 0; index < 10; index += 1) digits += randomInt(0, 10).toString()
+  return digits
 }
 
 export async function registerCrexAccount(formData: FormData) {
@@ -35,9 +37,12 @@ export async function registerCrexAccount(formData: FormData) {
   const country = String(formData.get('country') ?? '').trim()
   if (!hasValidCrexContactDetails({ phone, addressLine, city, country })) throw new Error('Telefon, ülke, şehir/bölge ve adres bölgesi bilgilerini doğru biçimde gir.')
   const updatedAt = new Date()
-  await db.insert(userContactDetails).values({ userId, phone, addressLine, city, country, crexAccountEnabled: true, updatedAt }).onConflictDoUpdate({ target: userContactDetails.userId, set: { phone, addressLine, city, country, crexAccountEnabled: true, updatedAt } })
+  const [existing] = await db.select({ accountNumber: userContactDetails.accountNumber }).from(userContactDetails).where(eq(userContactDetails.userId, userId)).limit(1)
+  const accountNumber = existing?.accountNumber ?? createCrexAccountNumber()
+  await db.insert(userContactDetails).values({ userId, phone, addressLine, city, country, crexAccountEnabled: true, accountNumber, updatedAt }).onConflictDoUpdate({ target: userContactDetails.userId, set: { phone, addressLine, city, country, crexAccountEnabled: true, accountNumber, updatedAt } })
   revalidatePath('/')
   revalidatePath('/crex')
+  revalidatePath('/crex/hesap')
 }
 
 export async function claimDailyCrex() {
@@ -155,4 +160,118 @@ export async function submitCrexProduct(formData: FormData) {
   await db.insert(crexFonts).values({ id: crypto.randomUUID(), ownerId, name, description, fileUrl: safeFileUrl, productType, previewUrl, price, status: 'pending' })
   revalidatePath('/crex')
   revalidatePath('/admin')
+}
+
+export async function createCrexCard(formData: FormData) {
+  const userId = await requireUser()
+  await requireCrexAccount(userId)
+  const [settings] = await db.select({ crexCardEnabled: adminSettings.crexCardEnabled }).from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1)
+  if (settings?.crexCardEnabled === false) throw new Error('Sanal Crex kartları şu anda yönetici tarafından kapalı.')
+  const label = String(formData.get('label') ?? '').trim()
+  if (label.length < 2 || label.length > 30) throw new Error('Kart adı 2–30 karakter arasında olmalı.')
+  const activeCards = await db.select({ id: crexCards.id }).from(crexCards).where(and(eq(crexCards.userId, userId), ne(crexCards.status, 'closed')))
+  if (activeCards.length >= CREX_MAX_ACTIVE_CARDS) throw new Error(`En fazla ${CREX_MAX_ACTIVE_CARDS} etkin sanal kart oluşturabilirsin.`)
+  const now = new Date()
+  const number = generateCrexCardNumber()
+  const cardId = crypto.randomUUID()
+  await db.insert(crexCards).values({ id: cardId, userId, label, number, last4: number.slice(-4), expiryMonth: now.getMonth() + 1, expiryYear: now.getFullYear() + 3, balance: 0, status: 'active', createdAt: now, updatedAt: now })
+  revalidatePath('/crex/hesap')
+  return { id: cardId }
+}
+
+export async function loadCrexCard(cardId: string, amountInput: number) {
+  const userId = await requireUser()
+  await requireCrexAccount(userId)
+  const amount = Number(amountInput)
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1_000_000) throw new Error('Yüklenecek Crex miktarı 1 ile 1.000.000 arasında tam sayı olmalı.')
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`)
+    const [card] = await tx.select({ id: crexCards.id, status: crexCards.status }).from(crexCards).where(and(eq(crexCards.id, cardId), eq(crexCards.userId, userId))).limit(1)
+    if (!card) throw new Error('Sanal kart bulunamadı.')
+    if (card.status === 'closed') throw new Error('Kapatılmış karta yükleme yapılamaz.')
+    if (card.status === 'frozen') throw new Error('Dondurulmuş karta yükleme yapılamaz. Önce kartın donmasını kaldır.')
+    const [wallet] = await tx.select({ balance: sql<number>`coalesce(sum(${crexLedger.amount}), 0)::int` }).from(crexLedger).where(eq(crexLedger.userId, userId))
+    const balance = Number(wallet?.balance ?? 0)
+    if (balance < amount) throw new Error(`Crex cüzdanında ${balance} Crex var. Yüklemek istediğin tutar bakiyeni aşıyor.`)
+    await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: -amount, reason: 'card_load', referenceId: crypto.randomUUID() })
+    await tx.update(crexCards).set({ balance: sql`${crexCards.balance} + ${amount}`, updatedAt: new Date() }).where(eq(crexCards.id, cardId))
+    return { balance: balance - amount }
+  })
+  revalidatePath('/crex/hesap')
+  return result
+}
+
+export async function toggleCrexCardFreeze(cardId: string) {
+  const userId = await requireUser()
+  await requireCrexAccount(userId)
+  const [card] = await db.select({ id: crexCards.id, status: crexCards.status }).from(crexCards).where(and(eq(crexCards.id, cardId), eq(crexCards.userId, userId))).limit(1)
+  if (!card) throw new Error('Sanal kart bulunamadı.')
+  if (card.status === 'closed') throw new Error('Kapatılmış kartın durumu değiştirilemez.')
+  const status = card.status === 'frozen' ? 'active' : 'frozen'
+  await db.update(crexCards).set({ status, updatedAt: new Date() }).where(and(eq(crexCards.id, cardId), eq(crexCards.userId, userId)))
+  revalidatePath('/crex/hesap')
+  return { status }
+}
+
+export async function closeCrexCard(cardId: string) {
+  const userId = await requireUser()
+  await requireCrexAccount(userId)
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`)
+    const [card] = await tx.select({ id: crexCards.id, status: crexCards.status, balance: crexCards.balance }).from(crexCards).where(and(eq(crexCards.id, cardId), eq(crexCards.userId, userId))).limit(1)
+    if (!card) throw new Error('Sanal kart bulunamadı.')
+    if (card.status === 'closed') throw new Error('Sanal kart zaten kapatılmış.')
+    if (card.balance > 0) {
+      await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: card.balance, reason: 'card_refund', referenceId: cardId })
+    }
+    await tx.update(crexCards).set({ balance: 0, status: 'closed', updatedAt: new Date() }).where(eq(crexCards.id, cardId))
+    const [wallet] = await tx.select({ balance: sql<number>`coalesce(sum(${crexLedger.amount}), 0)::int` }).from(crexLedger).where(eq(crexLedger.userId, userId))
+    return { balance: Number(wallet?.balance ?? 0), refunded: card.balance }
+  })
+  revalidatePath('/crex/hesap')
+  return result
+}
+
+export async function transferCrex(formData: FormData) {
+  const userId = await requireUser()
+  await requireCrexAccount(userId)
+  const identifier = String(formData.get('recipient') ?? '').trim()
+  const amount = Number(formData.get('amount'))
+  const note = String(formData.get('note') ?? '').trim()
+  if (!identifier || identifier.length > 254) throw new Error('Alıcının e-posta adresini veya Crex hesap numarasını gir.')
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1_000_000) throw new Error('Gönderilecek Crex miktarı 1 ile 1.000.000 arasında tam sayı olmalı.')
+  if (note.length > 120) throw new Error('Not en fazla 120 karakter olabilir.')
+
+  let recipientId: string | undefined
+  if (identifier.includes('@')) {
+    const [row] = await db.select({ id: user.id }).from(user).where(eq(user.email, identifier.toLowerCase())).limit(1)
+    recipientId = row?.id
+  } else {
+    const accountNumber = normalizeCrexAccountNumber(identifier)
+    if (!/^CRX-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(accountNumber)) throw new Error('Crex hesap numarası CRX-XXXX-XXXX biçiminde olmalı.')
+    const [row] = await db.select({ userId: userContactDetails.userId }).from(userContactDetails).where(eq(userContactDetails.accountNumber, accountNumber)).limit(1)
+    recipientId = row?.userId
+  }
+  if (!recipientId) throw new Error('Alıcı Crex hesabı bulunamadı. E-posta adresini veya hesap numarasını kontrol et.')
+  if (recipientId === userId) throw new Error('Kendi hesabına Crex gönderemezsin.')
+
+  const transfer = await db.transaction(async (tx) => {
+    const lockIds = [userId, recipientId].sort()
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockIds[0]}))`)
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockIds[1]}))`)
+    const [recipientAccount] = await tx.select({ id: user.id, name: user.name, isSuspended: user.isSuspended, isClosed: user.isClosed, banned: user.banned }).from(user).where(eq(user.id, recipientId)).limit(1)
+    if (!recipientAccount || recipientAccount.isSuspended || recipientAccount.isClosed || recipientAccount.banned) throw new Error('Alıcı hesabı şu anda Crex alamıyor.')
+    const [recipientContact] = await tx.select({ crexAccountEnabled: userContactDetails.crexAccountEnabled, phone: userContactDetails.phone, addressLine: userContactDetails.addressLine, city: userContactDetails.city, country: userContactDetails.country }).from(userContactDetails).where(eq(userContactDetails.userId, recipientId)).limit(1)
+    if (!isCrexAccountComplete(recipientContact)) throw new Error('Alıcının Crex hesabı etkin değil.')
+    const [wallet] = await tx.select({ balance: sql<number>`coalesce(sum(${crexLedger.amount}), 0)::int` }).from(crexLedger).where(eq(crexLedger.userId, userId))
+    const balance = Number(wallet?.balance ?? 0)
+    if (balance < amount) throw new Error(`Cüzdanında ${balance} Crex var. Göndermek istediğin tutar bakiyeni aşıyor.`)
+    const transferId = crypto.randomUUID()
+    await tx.insert(crexTransfers).values({ id: transferId, senderId: userId, recipientId, amount, note })
+    await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: -amount, reason: 'transfer_out', referenceId: transferId })
+    await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId: recipientId, amount, reason: 'transfer_in', referenceId: transferId })
+    return { balance: balance - amount, recipientName: recipientAccount.name }
+  })
+  revalidatePath('/crex/hesap')
+  return transfer
 }
