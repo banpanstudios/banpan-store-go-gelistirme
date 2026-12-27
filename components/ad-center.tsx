@@ -181,15 +181,15 @@ export function AdCenter({ user, ratePerHour, balance: startingBalance, publishe
   }
 
   return (
-    <main className="adcenter">
-      <div className="adcenter-inner">
+    <main className="vitrin">
+      <div className="vitrin-inner">
         <nav className="crexhub-back" aria-label="Hızlı bağlantılar">
           <Link href="/">← Mağaza ana sayfası</Link>
           <Link href="/crex/hesap">Crex hesabım</Link>
           <Link href="/crex">Crex mağazası</Link>
         </nav>
 
-        <header className="adcenter-head">
+        <header className="vitrin-head">
           <div>
             <p className="crexhub-eyebrow">BANPAN · SPONSORLU REKLAM MERKEZİ</p>
             <h1>Ana sayfada öne çık</h1>
@@ -201,7 +201,7 @@ export function AdCenter({ user, ratePerHour, balance: startingBalance, publishe
           </div>
         </header>
 
-        <div className="adcenter-stats">
+        <div className="vitrin-stats">
           <div className="crexhub-stat"><span>Yayındaki reklam</span><strong>{totals.active}</strong><small>Sponsorlu alanda gösteriliyor</small></div>
           <div className="crexhub-stat"><span>İnceleme bekleyen</span><strong>{totals.pendingCount}</strong><small>Yönetici onayı bekleniyor</small></div>
           <div className="crexhub-stat"><span>Saatlik ücret</span><strong>{ratePerHour} Crex</strong><small>Süre × saatlik ücret</small></div>
@@ -211,43 +211,43 @@ export function AdCenter({ user, ratePerHour, balance: startingBalance, publishe
         {error ? <p role="alert" className="crexhub-msg is-error">{error}</p> : null}
         {notice ? <p role="status" className="crexhub-msg is-ok">{notice}</p> : null}
 
-        <div className="adcenter-grid">
-          <section className="crexhub-card" aria-labelledby="adcenter-form-title">
+        <div className="vitrin-grid">
+          <section className="crexhub-card" aria-labelledby="vitrin-form-title">
             <div className="crexhub-card-head">
               <div>
                 <p className="crexhub-kicker">Yeni reklam</p>
-                <h2 id="adcenter-form-title">Reklamını hazırla</h2>
+                <h2 id="vitrin-form-title">Reklamını hazırla</h2>
               </div>
             </div>
-            <form className="adcenter-form" onSubmit={handleSubmit}>
+            <form className="vitrin-form" onSubmit={handleSubmit}>
               <label>Başlık
                 <input name="title" required minLength={3} maxLength={60} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Örn. Yeni oyunumuz yayında" />
               </label>
               <label>Reklam metni
                 <textarea name="tagline" required minLength={10} maxLength={160} rows={3} value={tagline} onChange={(event) => setTagline(event.target.value)} placeholder="Kullanıcılara ne sunduğunu kısa ve net anlat." />
-                <span className="adcenter-count">{tagline.length}/160</span>
+                <span className="vitrin-count">{tagline.length}/160</span>
               </label>
-              <div className="adcenter-field">
+              <div className="vitrin-field">
                 <label htmlFor="ad-target-url">Hedef bağlantı</label>
                 <input id="ad-target-url" name="targetUrl" required maxLength={500} value={targetUrl} onChange={(event) => setTargetUrl(event.target.value)} placeholder="https://... veya /apps/uygulama-slug" />
                 {publishedApps.length > 0 ? (
-                  <select aria-label="Yayındaki uygulamalarımdan seç" className="adcenter-select" value={publishedApps.some((app) => `/apps/${app.slug}` === targetUrl) ? targetUrl : ''} onChange={(event) => { if (event.target.value) setTargetUrl(event.target.value) }}>
+                  <select aria-label="Yayındaki uygulamalarımdan seç" className="vitrin-select" value={publishedApps.some((app) => `/apps/${app.slug}` === targetUrl) ? targetUrl : ''} onChange={(event) => { if (event.target.value) setTargetUrl(event.target.value) }}>
                     <option value="">Yayındaki uygulamalarımdan seç…</option>
                     {publishedApps.map((app) => <option key={app.slug} value={`/apps/${app.slug}`}>{app.name}</option>)}
                   </select>
                 ) : null}
-                <span className="adcenter-hint">Kendi yayınlanmış uygulamanın sayfasına ya da güvenli (HTTPS) sitene yönlendir.</span>
+                <span className="vitrin-hint">Kendi yayınlanmış uygulamanın sayfasına ya da güvenli (HTTPS) sitene yönlendir.</span>
               </div>
 
-              <div className="adcenter-field">
-                <span className="adcenter-label">Reklam görseli <small>İsteğe bağlı · JPG, PNG, WebP · en fazla 4 MB</small></span>
+              <div className="vitrin-field">
+                <span className="vitrin-label">Reklam görseli <small>İsteğe bağlı · JPG, PNG, WebP · en fazla 4 MB</small></span>
                 {imageUrl ? (
-                  <div className="adcenter-image-preview">
+                  <div className="vitrin-image-preview">
                     <img src={imageUrl} alt="Yüklenen reklam görseli önizlemesi" />
                     <button type="button" className="crexhub-btn crexhub-btn-danger" onClick={() => setImageUrl('')}><X aria-hidden="true" /> Kaldır</button>
                   </div>
                 ) : (
-                  <label className="adcenter-upload">
+                  <label className="vitrin-upload">
                     <UploadCloud aria-hidden="true" />
                     <span>{uploading ? `Görsel yükleniyor… ${uploadProgress ?? 0}%` : 'Görsel seç ve yükle'}</span>
                     <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled={uploading} onChange={(event) => void handleImageChange(event.target.files?.[0] ?? null)} className="sr-only" />
@@ -255,11 +255,11 @@ export function AdCenter({ user, ratePerHour, balance: startingBalance, publishe
                 )}
               </div>
 
-              <div className="adcenter-field">
+              <div className="vitrin-field">
                 <label htmlFor="ad-hours">Yayın süresi (saat)</label>
-                <div className="adcenter-hours">
+                <div className="vitrin-hours">
                   <input id="ad-hours" name="hours" type="number" required min={CREX_AD_MIN_HOURS} max={CREX_AD_MAX_HOURS} step={1} value={hours} onChange={(event) => setHours(Number(event.target.value))} />
-                  <div className="adcenter-presets" role="group" aria-label="Hazır süreler">
+                  <div className="vitrin-presets" role="group" aria-label="Hazır süreler">
                     {hourPresets.map((preset) => (
                       <button key={preset} type="button" className={`crexhub-filter${hours === preset ? ' is-active' : ''}`} aria-pressed={hours === preset} onClick={() => setHours(preset)}>{preset} sa</button>
                     ))}
@@ -267,28 +267,28 @@ export function AdCenter({ user, ratePerHour, balance: startingBalance, publishe
                 </div>
               </div>
 
-              <div className="adcenter-cost" aria-live="polite">
+              <div className="vitrin-cost" aria-live="polite">
                 <span>{validHours ? `${hours} saat × ${ratePerHour} Crex` : 'Geçerli bir süre gir'}</span>
                 <strong>{formatCrex(estimatedCost)} Crex</strong>
               </div>
               {insufficient ? <p className="crexhub-msg is-error">Bu süre için {formatCrex(estimatedCost - balance)} Crex eksik. Crex hesabından kazançlarını ve paylaşımlarını kontrol edebilirsin.</p> : null}
 
-              <button type="submit" className="crexhub-btn crexhub-btn-primary adcenter-submit" disabled={pending || uploading || insufficient || !validHours}>
+              <button type="submit" className="crexhub-btn crexhub-btn-primary vitrin-submit" disabled={pending || uploading || insufficient || !validHours}>
                 <Megaphone aria-hidden="true" /> {pending ? 'Gönderiliyor…' : `İncelemeye gönder · ${formatCrex(estimatedCost)} Crex`}
               </button>
-              <p className="adcenter-hint">Ücret başvuru anında cüzdanından düşülür. Yönetici reklamı reddederse tüm Crex ödemen hesabına otomatik iade edilir.</p>
+              <p className="vitrin-hint">Ücret başvuru anında cüzdanından düşülür. Yönetici reklamı reddederse tüm Crex ödemen hesabına otomatik iade edilir.</p>
             </form>
           </section>
 
-          <div className="adcenter-side">
-            <section className="crexhub-card" aria-labelledby="adcenter-preview-title">
+          <div className="vitrin-side">
+            <section className="crexhub-card" aria-labelledby="vitrin-preview-title">
               <div className="crexhub-card-head">
                 <div>
                   <p className="crexhub-kicker">Canlı önizleme</p>
-                  <h2 id="adcenter-preview-title">Sponsorlu alanda nasıl görünür?</h2>
+                  <h2 id="vitrin-preview-title">Sponsorlu alanda nasıl görünür?</h2>
                 </div>
               </div>
-              <div className="play-ad-card adcenter-preview-card" aria-hidden="true">
+              <div className="play-ad-card vitrin-preview-card" aria-hidden="true">
                 <div className="play-ad-media">
                   {imageUrl ? <img src={imageUrl} alt="" /> : <span className="play-ad-media-fallback"><Sparkles /></span>}
                   <span className="play-ad-tag">Sponsorlu</span>
@@ -299,14 +299,14 @@ export function AdCenter({ user, ratePerHour, balance: startingBalance, publishe
               </div>
             </section>
 
-            <section className="crexhub-card" aria-labelledby="adcenter-how-title">
+            <section className="crexhub-card" aria-labelledby="vitrin-how-title">
               <div className="crexhub-card-head">
                 <div>
                   <p className="crexhub-kicker">Nasıl çalışır?</p>
-                  <h2 id="adcenter-how-title">Üç adımda yayın</h2>
+                  <h2 id="vitrin-how-title">Üç adımda yayın</h2>
                 </div>
               </div>
-              <ol className="adcenter-steps">
+              <ol className="vitrin-steps">
                 <li><span>1</span><div><b>Hazırla ve öde</b><p>Süreyi seç; ücret Crex ile anında hesaplanır (1 saat = {ratePerHour} Crex).</p></div></li>
                 <li><span>2</span><div><b>Yönetici incelesin</b><p>Ekibimiz reklamı kurallara uygunluk açısından kontrol eder.</p></div></li>
                 <li><span>3</span><div><b>Sponsorlu alanda yayınla</b><p>Kabul edilen reklamlar ana sayfanın sağındaki sponsorlu alanda gösterilir.</p></div></li>
@@ -316,37 +316,37 @@ export function AdCenter({ user, ratePerHour, balance: startingBalance, publishe
           </div>
         </div>
 
-        <section className="crexhub-card adcenter-ads" aria-labelledby="adcenter-ads-title">
+        <section className="crexhub-card vitrin-ads" aria-labelledby="vitrin-ads-title">
           <div className="crexhub-card-head">
             <div>
               <p className="crexhub-kicker">Kampanyaların</p>
-              <h2 id="adcenter-ads-title">Reklamlarım</h2>
+              <h2 id="vitrin-ads-title">Reklamlarım</h2>
             </div>
             <span className="crexhub-pill">{ads.length} başvuru</span>
           </div>
           {ads.length === 0 ? (
             <p className="crexhub-empty">Henüz reklam başvurun yok. İlk reklamını yukarıdaki formdan oluşturabilirsin.</p>
           ) : (
-            <ul className="adcenter-list">
+            <ul className="vitrin-list">
               {ads.map((ad) => {
                 const status = adStatus(ad)
                 return (
-                  <li key={ad.id} className="adcenter-item">
-                    <div className="adcenter-thumb">
+                  <li key={ad.id} className="vitrin-item">
+                    <div className="vitrin-thumb">
                       {ad.imageUrl ? <img src={ad.imageUrl} alt={`${ad.title} reklam görseli`} /> : <span aria-hidden="true"><Megaphone /></span>}
                     </div>
-                    <div className="adcenter-item-main">
-                      <div className="adcenter-item-top">
+                    <div className="vitrin-item-main">
+                      <div className="vitrin-item-top">
                         <h3>{ad.title}</h3>
                         <span className={`play-status ${status.tone}`}>{status.label}</span>
                       </div>
                       <p>{ad.tagline}</p>
-                      <p className="adcenter-item-meta">
+                      <p className="vitrin-item-meta">
                         {ad.hours} saat × {ad.ratePerHour} Crex = <strong>{formatCrex(ad.totalCost)} Crex</strong>
                         {ad.startsAt ? ` · Başlangıç ${formatDateTime(ad.startsAt)}` : ''}
                         {ad.endsAt ? ` · Bitiş ${formatDateTime(ad.endsAt)}` : ''}
                       </p>
-                      {ad.rejectionReason ? <p className="adcenter-reason">Ret gerekçesi: {ad.rejectionReason}</p> : null}
+                      {ad.rejectionReason ? <p className="vitrin-reason">Ret gerekçesi: {ad.rejectionReason}</p> : null}
                     </div>
                     {ad.status === 'pending' ? (
                       <button type="button" className="crexhub-btn crexhub-btn-danger" disabled={cancellingId === ad.id} onClick={() => handleCancel(ad)}>
