@@ -38,7 +38,7 @@ export async function submitStoreAd(formData: FormData) {
   const userId = await requireActiveUser()
   await requireCrexAccountFor(userId)
   const session = await auth.api.getSession({ headers: await headers() })
-  if (!session?.user?.emailVerified) throw new Error('Sponsorlu reklam vermek için doğrulanmış e-posta hesabı gerekiyor.')
+  if (!session?.user || session.user.id !== userId) throw new Error('Oturum doğrulanamadı. Yeniden giriş yapıp tekrar dene.')
 
   const title = String(formData.get('title') ?? '').trim()
   const tagline = String(formData.get('tagline') ?? '').trim()
@@ -66,6 +66,7 @@ export async function submitStoreAd(formData: FormData) {
   revalidatePath('/advertise')
   revalidatePath('/admin')
   revalidatePath('/crex/hesap')
+  revalidatePath('/')
   return result
 }
 
@@ -86,5 +87,6 @@ export async function cancelStoreAd(adId: string) {
   revalidatePath('/advertise')
   revalidatePath('/admin')
   revalidatePath('/crex/hesap')
+  revalidatePath('/')
   return result
 }

@@ -208,9 +208,6 @@ export function AdCenter({ user, ratePerHour, balance: startingBalance, publishe
           <div className="crexhub-stat"><span>Toplam reklam harcaması</span><strong>{formatCrex(totals.spent)}</strong><small>Aktif ve tamamlanan kampanyalar</small></div>
         </div>
 
-        {!user.verified ? (
-          <p role="status" className="crexhub-msg is-error">Reklam başvurusu için e-posta hesabının doğrulanmış olması gerekiyor.</p>
-        ) : null}
         {error ? <p role="alert" className="crexhub-msg is-error">{error}</p> : null}
         {notice ? <p role="status" className="crexhub-msg is-ok">{notice}</p> : null}
 
@@ -276,7 +273,7 @@ export function AdCenter({ user, ratePerHour, balance: startingBalance, publishe
               </div>
               {insufficient ? <p className="crexhub-msg is-error">Bu süre için {formatCrex(estimatedCost - balance)} Crex eksik. Crex hesabından kazançlarını ve paylaşımlarını kontrol edebilirsin.</p> : null}
 
-              <button type="submit" className="crexhub-btn crexhub-btn-primary adcenter-submit" disabled={pending || uploading || !user.verified || insufficient || !validHours}>
+              <button type="submit" className="crexhub-btn crexhub-btn-primary adcenter-submit" disabled={pending || uploading || insufficient || !validHours}>
                 <Megaphone aria-hidden="true" /> {pending ? 'Gönderiliyor…' : `İncelemeye gönder · ${formatCrex(estimatedCost)} Crex`}
               </button>
               <p className="adcenter-hint">Ücret başvuru anında cüzdanından düşülür. Yönetici reklamı reddederse tüm Crex ödemen hesabına otomatik iade edilir.</p>

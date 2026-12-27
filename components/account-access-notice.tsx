@@ -18,7 +18,7 @@ export function AccountAccessNotice({ isClosed, reason }: { isClosed: boolean; r
         setIsSigningOut(false)
         return
       }
-      window.location.assign('/sign-in')
+      window.location.assign('/sign-out')
     } catch {
       setSignOutError('Oturum kapatılamadı. Biraz sonra yeniden deneyin.')
       setIsSigningOut(false)

@@ -1,7 +1,7 @@
 export const DEFAULT_ADMIN_PORTAL_URL = 'https://live.go.store.banpansoftware.com/admin/login'
 export const DEFAULT_ADMIN_HOME_URL = 'https://store.go.banpansoftware.com/admin'
-export const ADMIN_PORTAL_REDIRECT_SECONDS = 15
-export const ADMIN_LOGIN_HANDOFF_SECONDS = 5
+export const ADMIN_PORTAL_REDIRECT_SECONDS = 2
+export const ADMIN_LOGIN_HANDOFF_SECONDS = 2
 export const ADMIN_PORTAL_REDIRECT_STEPS = [
   'live.banpansoftware.com',
   'kontrol ediliyor',

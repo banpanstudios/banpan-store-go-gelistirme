@@ -2,7 +2,7 @@
 
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { appReviews } from '@/lib/db/schema'
+import { appReviews, apps } from '@/lib/db/schema'
 import { eq, desc } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { revalidatePath } from 'next/cache'
@@ -32,8 +32,10 @@ export async function replyToReview(formData: FormData) {
   if (!reviewId || reply.length < 3) throw new Error('Yanıt yazın.')
   const reviews = await db.select().from(appReviews).where(eq(appReviews.id, reviewId))
   if (!reviews[0]) throw new Error('Yorum bulunamadı.')
-  await db.update(appReviews).set({ developerReply: reply, updatedAt: new Date() }).where(eq(appReviews.id, reviewId))
-  revalidatePath(`/apps/${String(formData.get('slug') || '')}`)
+  const [app] = await db.select({ userId: apps.userId, slug: apps.slug }).from(apps).where(eq(apps.id, reviews[0].appId)).limit(1)
+  if (!app || app.userId !== user.id) throw new Error('Yalnızca uygulamanın geliştiricisi yorumlara yanıt verebilir.')
+  await db.update(appReviews).set({ developerReply: reply.slice(0, 1000), updatedAt: new Date() }).where(eq(appReviews.id, reviewId))
+  revalidatePath(`/apps/${app.slug}`)
 }
 
 export async function getReviews(appId: string) {
