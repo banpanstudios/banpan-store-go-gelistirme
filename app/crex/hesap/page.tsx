@@ -26,8 +26,8 @@ export default async function CrexHubPage() {
       <main className="min-h-screen bg-[#0c0e12] px-5 py-8 text-white">
         <div className="mx-auto max-w-4xl">
           <header>
-            <p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-200">BANPAN · CREX MERKEZ HESABI</p>
-            <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Crex hesabını etkinleştir.</h1>
+            <p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-200">BANPAN · Puan mağazanız ve hesabınız</p>
+            <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Crex hesabınızı etkinleştirin.</h1>
             <p className="mt-2 text-sm leading-6 text-zinc-400">Kullanım geçmişi, sanal Crex kartları ve diğer hesaplara Crex gönderme için hesabını tamamla.</p>
           </header>
           <CrexAccountEnrollment contactDetails={contactDetails} />

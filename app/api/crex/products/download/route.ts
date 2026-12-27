@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
 
   if (product.ownerId !== session.user.id) {
     const [entitlement] = await db.select({ id: crexEntitlements.id }).from(crexEntitlements).where(and(eq(crexEntitlements.userId, session.user.id), eq(crexEntitlements.itemType, product.productType), eq(crexEntitlements.itemId, product.id))).limit(1)
-    if (!entitlement) return NextResponse.json({ error: 'Bu ürünü indirmek için Crex ile satın alman gerekiyor.' }, { status: 403 })
+    if (!entitlement) return NextResponse.json({ error: 'Bu ürünü indirmek için Crex ile satın almanız gerekiyor' }, { status: 403 })
   }
 
   try {
