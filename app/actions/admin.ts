@@ -3,13 +3,14 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies, headers } from 'next/headers'
 import { db } from '@/lib/db'
-import { adminSettings, apps, crexFonts, crexLedger, publishRequests, storeAccountModerationEvents, storeAds, storeNotifications, storeUpdates, user } from '@/lib/db/schema'
+import { adminSettings, apps, authenticodeJobs, crexFonts, crexLedger, developerIdentities, developerKeyHistory, digitalSignatures, packageSecurityAnalyses, publisherProfiles, publishRequests, securityAuditLogs, signingCertificates, storeAccountModerationEvents, storeAds, storeNotifications, storeUpdates, user } from '@/lib/db/schema'
 import { and, desc, eq, or, sql } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { verifyAdminChallenge } from '@/lib/admin-captcha'
 import { calculatePackageSha256, verifyPackageArtifact } from '@/lib/package-validation'
 import { verifyDeveloperPackageSignature } from '@/lib/package-signing'
+import { resolveExpectedPublishers, runPackageSecurityAnalysis, runPublishSecurityWorkflow, verifyAppSecurityState } from '@/lib/security/workflow'
 import { sendPushNotices } from '@/lib/web-push'
 import { adminCookieDomain, DEFAULT_ADMIN_PORTAL_URL, resolveAdminHandoffUrl } from '@/lib/admin-portal'
 import { normalizeStoreStyle, STORE_STYLE_IDS, type StoreStyleId } from '@/lib/store-style'
@@ -104,16 +105,36 @@ export async function verifyAppPackage(formData: FormData) {
       packageSignatureVerified = false
     }
   }
-  const reviewReason = packageFormatVerified && packageSignatureVerified ? null : packageFormatVerified ? 'Geliştirici paket imzası doğrulanamadı.' : packageFormatError ?? 'MSIX/PWA paketi ön işlem denetimini geçemedi.'
-  await db.update(apps).set({ packageFormat, packageFormatVerified, packageSignatureVerified, packageFileName: fileName, reviewStage: reviewReason ? 'preprocessing_failed' : 'certification', reviewReason, updatedAt: new Date() }).where(eq(apps.id, appId))
+  let packageFileType = ''
+  let packageSecurityPassed = false
+  let packageSecurityReason: string | null = null
+  let packageManifestPublisher = ''
+  if (packageFormatVerified) {
+    try {
+      const analysis = await runPackageSecurityAnalysis({ packageUrl: app.packageUrl, fileName, appId, expectedPublishers: await resolveExpectedPublishers() })
+      packageFileType = analysis.report.detectedFileType
+      packageSecurityPassed = analysis.report.passed
+      packageSecurityReason = analysis.report.failureReason
+      packageManifestPublisher = analysis.report.manifest.publisher ?? ''
+    } catch (cause) {
+      packageSecurityReason = cause instanceof Error ? cause.message : 'Güvenlik analizi tamamlanamadı.'
+    }
+  }
+  const securityOk = packageFormatVerified && packageSignatureVerified && packageSecurityPassed
+  const reviewReason = securityOk ? null : packageSecurityReason ?? (packageFormatVerified ? (packageSignatureVerified ? 'Paket güvenlik analizini geçemedi.' : 'Geliştirici paket imzası doğrulanamadı.') : packageFormatError ?? 'MSIX/PWA paketi ön işlem denetimini geçemedi.')
+  await db.update(apps).set({ packageFormat: packageFormatVerified ? packageFormat : 'invalid', packageFormatVerified, packageSignatureVerified, packageFileType, packageSecurityPassed, packageSecurityReason, packageManifestPublisher, packageFileName: fileName, reviewStage: securityOk ? 'certification' : 'preprocessing_failed', reviewReason, updatedAt: new Date() }).where(eq(apps.id, appId))
   revalidatePath('/admin')
 }
 
 export async function approveApp(appId: string, formData: FormData) {
   await requireAdminPassword(formData)
-  const [pending] = await db.select({ id: apps.id, userId: apps.userId, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified }).from(apps).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).limit(1)
+  const [pending] = await db.select({ id: apps.id, userId: apps.userId, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSecurityPassed: apps.packageSecurityPassed, packageFileType: apps.packageFileType }).from(apps).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).limit(1)
   if (!pending) throw new Error('Bu uygulama artık incelemede değil.')
-  if (!pending.packageFormatVerified || !pending.packageSignatureVerified) throw new Error('Yayınlamadan önce paket biçimini ve geliştirici imzasını yeniden doğrula.')
+  if (!pending.packageFormatVerified || !pending.packageSignatureVerified || !pending.packageSecurityPassed) throw new Error('Yayınlamadan önce paket biçimini, güvenlik analizini ve geliştirici imzasını doğrula.')
+  const securityState = await verifyAppSecurityState(appId)
+  if (!securityState.eligible) {
+    throw new Error(pending.packageFileType === 'MSIX' ? `Authenticode imzası tamamlanmadan yayınlanamaz: ${securityState.reason}` : `Güvenlik doğrulaması tamamlanmadan yayınlanamaz: ${securityState.reason}`)
+  }
   await db.update(apps).set({ status: 'published', reviewStage: 'published', reviewReason: null, updatedAt: new Date() }).where(eq(apps.id, appId))
   await db.update(publishRequests).set({ status: 'approved' }).where(eq(publishRequests.appId, appId))
   await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: pending.userId, senderId: 'storego-admin', kind: 'notice', title: 'Uygulaman yayınlandı', body: 'Yönetici incelemesi tamamlandı ve uygulaman mağazada yayına alındı.' })
@@ -364,15 +385,25 @@ export async function getAdminData() {
     db.select().from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1),
   ])
   const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true, downloadReward: 2, purchaseReward: 4, accountPurpose: 'Hesaplar uygulama ve oyunları keşfetmek, Crex puanları kazanıp kullanmak ve güvenilir ürünler yayımlamak için açılır.', supportAddress: 'Türkiye', supportPhone: '', supportEmail: 'support@banpansoftware.com', storeAnnouncement: 'BANPAN Store Go’da keşfet, kazan ve paylaş.', storeAccent: '#58c8f4', loginMessage: 'Her zaman daha ileri', crexCardEnabled: true, crexAdsEnabled: true, adHourPrice: 4, animationsEnabled: true, gameRotationMinutes: 5, storeStyle: 'hazir', storeStyleUpdatedAt: new Date(), transitionDurationMs: 320, launchDurationMs: 4000, adminPortalUrl: DEFAULT_ADMIN_PORTAL_URL }
-  const pendingApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, createdAt: apps.createdAt, category: apps.category, description: apps.description, version: apps.version, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(eq(apps.status, 'pending_review'))
+  const pendingApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, createdAt: apps.createdAt, category: apps.category, description: apps.description, version: apps.version, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256, packageFileType: apps.packageFileType, packageSecurityPassed: apps.packageSecurityPassed, packageSecurityReason: apps.packageSecurityReason, packageManifestPublisher: apps.packageManifestPublisher, banpanSignatureVerified: apps.banpanSignatureVerified, authenticodeStatus: apps.authenticodeStatus, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(eq(apps.status, 'pending_review'))
   const [publishedApps, managedApps, pendingFonts, ads] = await Promise.all([
     db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt }).from(apps).where(eq(apps.status, 'published')),
-    db.select({ id: apps.id, name: apps.name, slug: apps.slug, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, createdAt: apps.createdAt, category: apps.category, version: apps.version, source: apps.source, storeHiddenUntil: apps.storeHiddenUntil, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).orderBy(desc(apps.createdAt)),
+    db.select({ id: apps.id, name: apps.name, slug: apps.slug, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, createdAt: apps.createdAt, category: apps.category, version: apps.version, source: apps.source, storeHiddenUntil: apps.storeHiddenUntil, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256, packageFileType: apps.packageFileType, packageSecurityPassed: apps.packageSecurityPassed, packageSecurityReason: apps.packageSecurityReason, packageManifestPublisher: apps.packageManifestPublisher, developerId: apps.developerId, banpanSignature: apps.banpanSignature, banpanSignatureKeyId: apps.banpanSignatureKeyId, banpanSignatureVerified: apps.banpanSignatureVerified, authenticodeStatus: apps.authenticodeStatus, authenticodePublisher: apps.authenticodePublisher, authenticodeCertificateSubject: apps.authenticodeCertificateSubject, authenticodeCertificateThumbprint: apps.authenticodeCertificateThumbprint, authenticodeSignedUrl: apps.authenticodeSignedUrl, authenticodeSha256: apps.authenticodeSha256, authenticodeJobId: apps.authenticodeJobId, authenticodeSignedAt: apps.authenticodeSignedAt, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).orderBy(desc(apps.createdAt)),
     db.select({ id: crexFonts.id, ownerId: crexFonts.ownerId, name: crexFonts.name, description: crexFonts.description, fileUrl: crexFonts.fileUrl, previewUrl: crexFonts.previewUrl, productType: crexFonts.productType, price: crexFonts.price, ownerName: user.name, ownerEmail: user.email }).from(crexFonts).leftJoin(user, eq(user.id, crexFonts.ownerId)).where(eq(crexFonts.status, 'pending')),
     db.select({ id: storeAds.id, userId: storeAds.userId, userName: user.name, userEmail: user.email, title: storeAds.title, tagline: storeAds.tagline, imageUrl: storeAds.imageUrl, targetUrl: storeAds.targetUrl, hours: storeAds.hours, ratePerHour: storeAds.ratePerHour, totalCost: storeAds.totalCost, status: storeAds.status, rejectionReason: storeAds.rejectionReason, startsAt: storeAds.startsAt, endsAt: storeAds.endsAt, createdAt: storeAds.createdAt }).from(storeAds).leftJoin(user, eq(user.id, storeAds.userId)).orderBy(desc(storeAds.createdAt)).limit(100),
   ])
   const updates = await db.select().from(storeUpdates).orderBy(desc(storeUpdates.createdAt))
-  return { users, pendingApps, publishedApps, managedApps, pendingFonts, settings, updates, ads }
+  const [developerIdentityRows, developerKeys, digitalSignatureRows, authenticodeJobRows, certificates, publishers, auditLogs, analyses] = await Promise.all([
+    db.select({ userId: developerIdentities.userId, developerId: developerIdentities.developerId, publisherName: developerIdentities.publisherName, status: developerIdentities.status, verificationMethod: developerIdentities.verificationMethod, verificationDomain: developerIdentities.verificationDomain, verifiedAt: developerIdentities.verifiedAt, verifiedBy: developerIdentities.verifiedBy, createdAt: developerIdentities.createdAt, userName: user.name, userEmail: user.email, emailVerified: user.emailVerified }).from(developerIdentities).leftJoin(user, eq(user.id, developerIdentities.userId)).orderBy(desc(developerIdentities.createdAt)),
+    db.select({ id: developerKeyHistory.id, userId: developerKeyHistory.userId, developerId: developerKeyHistory.developerId, fingerprint: developerKeyHistory.fingerprint, status: developerKeyHistory.status, label: developerKeyHistory.label, rotatedFromId: developerKeyHistory.rotatedFromId, createdAt: developerKeyHistory.createdAt, revokedAt: developerKeyHistory.revokedAt, userName: user.name, userEmail: user.email }).from(developerKeyHistory).leftJoin(user, eq(user.id, developerKeyHistory.userId)).orderBy(desc(developerKeyHistory.createdAt)).limit(100),
+    db.select({ id: digitalSignatures.id, appId: digitalSignatures.appId, developerId: digitalSignatures.developerId, signatureType: digitalSignatures.signatureType, publisherName: digitalSignatures.publisherName, banpanKeyId: digitalSignatures.banpanKeyId, verified: digitalSignatures.verified, packageSha256: digitalSignatures.packageSha256, createdAt: digitalSignatures.createdAt, appName: apps.name }).from(digitalSignatures).leftJoin(apps, eq(apps.id, digitalSignatures.appId)).orderBy(desc(digitalSignatures.createdAt)).limit(100),
+    db.select({ id: authenticodeJobs.id, appId: authenticodeJobs.appId, packageFileName: authenticodeJobs.packageFileName, fileType: authenticodeJobs.fileType, publisher: authenticodeJobs.publisher, status: authenticodeJobs.status, serviceJobId: authenticodeJobs.serviceJobId, sha256Before: authenticodeJobs.sha256Before, sha256After: authenticodeJobs.sha256After, certificateSubject: authenticodeJobs.certificateSubject, certificateThumbprint: authenticodeJobs.certificateThumbprint, timestampAuthority: authenticodeJobs.timestampAuthority, timestampedAt: authenticodeJobs.timestampedAt, verifyReport: authenticodeJobs.verifyReport, error: authenticodeJobs.error, createdBy: authenticodeJobs.createdBy, startedAt: authenticodeJobs.startedAt, completedAt: authenticodeJobs.completedAt, createdAt: authenticodeJobs.createdAt, appName: apps.name }).from(authenticodeJobs).leftJoin(apps, eq(apps.id, authenticodeJobs.appId)).orderBy(desc(authenticodeJobs.createdAt)).limit(100),
+    db.select().from(signingCertificates).orderBy(desc(signingCertificates.isDefault)),
+    db.select().from(publisherProfiles).orderBy(desc(publisherProfiles.type)).limit(100),
+    db.select({ id: securityAuditLogs.id, actor: securityAuditLogs.actor, actorId: securityAuditLogs.actorId, action: securityAuditLogs.action, targetType: securityAuditLogs.targetType, targetId: securityAuditLogs.targetId, severity: securityAuditLogs.severity, outcome: securityAuditLogs.outcome, message: securityAuditLogs.message, createdAt: securityAuditLogs.createdAt }).from(securityAuditLogs).orderBy(desc(securityAuditLogs.createdAt)).limit(150),
+    db.select({ id: packageSecurityAnalyses.id, appId: packageSecurityAnalyses.appId, packageFileName: packageSecurityAnalyses.packageFileName, detectedFileType: packageSecurityAnalyses.detectedFileType, fileSize: packageSecurityAnalyses.fileSize, sha256: packageSecurityAnalyses.sha256, passed: packageSecurityAnalyses.passed, failureReason: packageSecurityAnalyses.failureReason, manifest: packageSecurityAnalyses.manifest, checks: packageSecurityAnalyses.checks, createdAt: packageSecurityAnalyses.createdAt }).from(packageSecurityAnalyses).orderBy(desc(packageSecurityAnalyses.createdAt)).limit(40),
+  ])
+  return { users, pendingApps, publishedApps, managedApps, pendingFonts, settings, updates, ads, developerIdentities: developerIdentityRows, developerKeys, digitalSignatures: digitalSignatureRows, authenticodeJobs: authenticodeJobRows, certificates, publishers, auditLogs, analyses }
 }
 
 export async function createStoreUpdate(formData: FormData) {
@@ -523,9 +554,20 @@ export async function adminCreatePublishedApp(formData: FormData) {
     previewUrl: '',
   }
   await db.transaction(async (tx) => {
-    await tx.insert(apps).values({ id, userId: 'storego-admin', source: 'admin', name, slug, category, description, icon: name.slice(0, 1).toLocaleUpperCase('tr-TR'), version, packageUrl, packageName, packageFileName, packageFormat, packageFormatVerified: true, packageSignatureVerified: true, status: 'published', reviewStage: 'published' })
+    await tx.insert(apps).values({ id, userId: 'storego-admin', source: 'admin', name, slug, category, description, icon: name.slice(0, 1).toLocaleUpperCase('tr-TR'), version, packageUrl, packageName, packageFileName, packageFormat, packageFormatVerified: true, packageSignatureVerified: true, status: 'draft', reviewStage: 'security_processing' })
     await tx.insert(publishRequests).values({ id: crypto.randomUUID(), appId: id, userId: 'storego-admin', answers, status: 'approved' })
   })
+  if (packageUrl) {
+    try {
+      await runPublishSecurityWorkflow(id, { actor: 'admin' })
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Yönetici paketi güvenlik akışını geçemedi.'
+      await db.update(apps).set({ reviewStage: 'security_failed', reviewReason: message, updatedAt: new Date() }).where(eq(apps.id, id))
+      revalidatePath('/admin')
+      throw new Error(`Uygulama güvenlik akışını geçemediği için yayınlanamadı: ${message}`)
+    }
+  }
+  await db.update(apps).set({ status: 'published', reviewStage: 'published', reviewReason: null, updatedAt: new Date() }).where(eq(apps.id, id))
   revalidatePath('/')
   revalidatePath('/apps')
   revalidatePath('/games')

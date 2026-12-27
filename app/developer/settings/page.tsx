@@ -8,15 +8,18 @@ import { isAccountRestricted } from '@/lib/account-access'
 import { db } from '@/lib/db'
 import { developerProfiles, userSettings } from '@/lib/db/schema'
 import { DeveloperSigningKey } from '@/components/developer-signing-key'
+import { DeveloperIdentityPanel } from '@/components/developer-identity-panel'
+import { getDeveloperSecurityOverview } from '@/lib/security/developer-registry'
 
 export default async function DeveloperSettingsPage() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session?.user) redirect('/developer/login')
   if (await isAccountRestricted(session.user.id)) redirect('/?restricted=1')
 
-  const [profiles, settingsRows] = await Promise.all([
+  const [profiles, settingsRows, securityOverview] = await Promise.all([
     db.select().from(developerProfiles).where(eq(developerProfiles.userId, session.user.id)).limit(1),
     db.select().from(userSettings).where(eq(userSettings.userId, session.user.id)).limit(1),
+    getDeveloperSecurityOverview(session.user.id),
   ])
   const profile = profiles[0]
   const settings = settingsRows[0]
@@ -43,6 +46,8 @@ export default async function DeveloperSettingsPage() {
         </section>
 
         <DeveloperSigningKey initialPublicKey={profile?.signingPublicKey ?? null} />
+
+        <DeveloperIdentityPanel identity={securityOverview.identity} keys={securityOverview.keys} publisher={securityOverview.publisher} />
 
         <section className="mt-5 rounded-[2rem] border border-[#dce8d7] bg-white p-6 sm:p-8">
           <h2 className="text-xl font-bold">Hesap tercihleri</h2>

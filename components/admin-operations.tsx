@@ -29,6 +29,7 @@ export function AdminOperations({
   verifiedDevelopersRequired,
 }: AdminOperationsProps) {
   const operations: Operation[] = [
+    { label: 'Güvenlik merkezi', detail: 'Geliştirici doğrulama, Authenticode, sertifika', href: '#admin-security' },
     { label: 'Yayın başvuruları', detail: 'Uygulama inceleme kuyruğu', href: '#admin-review-queue', count: pendingApps },
     { label: 'Sponsorlu reklamlar', detail: 'Reklam inceleme kuyruğu', href: '#admin-ad-review', count: pendingAds },
     { label: 'Doğrudan uygulama yükle', detail: 'Yönetici olarak anında yayınla', href: '#admin-direct-upload' },

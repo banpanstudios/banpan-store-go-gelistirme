@@ -10,7 +10,7 @@ import { redirect } from 'next/navigation'
 import { del } from '@vercel/blob'
 import { isAccountRestricted } from '@/lib/account-access'
 import { randomInt } from 'node:crypto'
-import { verifyPackageArtifact } from '@/lib/package-validation'
+import { runPublishSecurityWorkflow } from '@/lib/security/workflow'
 
 async function userId() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -120,23 +120,24 @@ export async function submitPublishRequest(formData: FormData) {
   if (uploadReason.length < 10 || uploadReason.length > 1200) throw new Error('Paketin amacını 10–1200 karakter arasında açıkla.')
   if (!/^[a-zA-Z0-9._-]{2,100}$/.test(submittedPackageName)) throw new Error('Paket adı biçimi geçersiz.')
   const packageFileName = owned[0].packageFileName || new URL(owned[0].packageUrl).pathname.split('/').pop() || ''
-  let packageVerification: Awaited<ReturnType<typeof verifyPackageArtifact>>
+  let workflowResult: Awaited<ReturnType<typeof runPublishSecurityWorkflow>>
   try {
-    packageVerification = await verifyPackageArtifact(owned[0].packageUrl, packageFileName)
+    workflowResult = await runPublishSecurityWorkflow(appId, { actor: 'developer', actorId: ownerId })
   } catch (cause) {
-    const reason = cause instanceof Error ? cause.message : 'Paket ön işlem denetimini geçemedi.'
-    await db.update(apps).set({ reviewStage: 'preprocessing_failed', reviewReason: reason, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
+    const reason = cause instanceof Error ? cause.message : 'Paket güvenlik ve imzalama akışını geçemedi.'
+    await db.update(apps).set({ status: 'draft', reviewStage: 'security_failed', reviewReason: reason, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
     revalidatePath('/')
     revalidatePath('/publish')
     return { ok: false as const, error: reason }
   }
-  await db.update(apps).set({ packageFormat: packageVerification.format, packageFormatVerified: true, packageFileName, packageName: submittedPackageName, reviewStage: 'certification', reviewReason: null, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
+  const verifiedFormat = workflowResult.report.detectedFileType === 'MSIX' ? 'MSIX' : 'PWA ZIP'
+  await db.update(apps).set({ packageFormat: verifiedFormat, packageFormatVerified: true, packageFileName, packageName: submittedPackageName, reviewStage: 'certification', reviewReason: null, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
   const answers = {
     submissionId,
     packageName: submittedPackageName,
     packageFileName,
-    packageFormat: packageVerification.format,
-    packageFormatVerified: packageVerification.verified,
+    packageFormat: verifiedFormat,
+    packageFormatVerified: true,
     packageSignatureVerified: owned[0].packageSignatureVerified,
     packageSha256: owned[0].packageSha256,
     packageReason: uploadReason,
