@@ -2,12 +2,20 @@
 
 import { authClient } from '@/lib/auth-client'
 import QRCode from 'react-qr-code'
+import useSWR from 'swr'
 import { useState } from 'react'
 
 const inputClass = 'h-11 w-full rounded-xl border border-white/15 bg-[#101116] px-3 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-[#58c8f4] focus:ring-2 focus:ring-[#58c8f4]/20'
 
-export function TwoFactorSettings({ initialEnabled, onEnabled }: { initialEnabled: boolean; onEnabled?: () => void }) {
-  const [enabled, setEnabled] = useState(initialEnabled)
+export function TwoFactorSettings({ initialEnabled, onEnabled }: { initialEnabled?: boolean; onEnabled?: () => void }) {
+  const shouldFetchStatus = initialEnabled === undefined
+  const { data: status } = useSWR<{ totpEnabled: boolean }>(
+    shouldFetchStatus ? '/api/auth/pattern/status' : null,
+    (url: string) => fetch(url).then((response) => response.json()),
+  )
+  const [enabledOverride, setEnabledOverride] = useState<boolean | null>(null)
+  const enabled = enabledOverride ?? status?.totpEnabled ?? initialEnabled ?? false
+  const statusLoading = shouldFetchStatus && status === undefined && enabledOverride === null
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [totpUri, setTotpUri] = useState('')
@@ -41,7 +49,7 @@ export function TwoFactorSettings({ initialEnabled, onEnabled }: { initialEnable
       const result = await authClient.twoFactor.verifyTotp({ code: code.replace(/\s/g, '') })
       if (result.error) setError('Kod doğrulanamadı. Authenticator uygulamasındaki güncel 6 haneli kodu gir.')
       else {
-        setEnabled(true)
+        setEnabledOverride(true)
         setTotpUri('')
         setCode('')
         onEnabled?.()
@@ -63,11 +71,13 @@ export function TwoFactorSettings({ initialEnabled, onEnabled }: { initialEnable
           <h3 id="two-factor-heading" className="mt-2 text-lg font-bold text-white">İki adımlı doğrulama</h3>
           <p className="mt-1 max-w-xl text-sm leading-6 text-zinc-400">Google Authenticator veya Microsoft Authenticator ile oluşturulan tek kullanımlık kod, paroladan sonra istenir.</p>
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs font-bold ${enabled ? 'bg-emerald-400/10 text-emerald-300' : 'bg-white/5 text-zinc-400'}`}>{enabled ? 'Etkin' : 'Kapalı'}</span>
+        <span className={`rounded-full px-3 py-1 text-xs font-bold ${enabled ? 'bg-emerald-400/10 text-emerald-300' : 'bg-white/5 text-zinc-400'}`}>{statusLoading ? 'Kontrol ediliyor' : enabled ? 'Etkin' : 'Kapalı'}</span>
       </div>
 
-      {enabled ? (
-        <p className="mt-5 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-4 text-sm leading-6 text-emerald-100">Hesap güvenliği için iki adımlı doğrulama zorunludur. Kurtarma kodlarını güvenli bir yerde sakla.</p>
+      {statusLoading ? (
+        <p className="mt-5 text-sm text-zinc-400">Authenticator durumu kontrol ediliyor…</p>
+      ) : enabled ? (
+        <p className="mt-5 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-4 text-sm leading-6 text-emerald-100">Authenticator koruması etkin. Girişte Google veya Microsoft Authenticator uygulamasındaki 6 haneli kod istenir. Kurtarma kodlarını güvenli bir yerde sakla.</p>
       ) : totpUri ? (
         <div className="mt-5 grid gap-5 lg:grid-cols-[auto_1fr]">
           <div className="w-fit rounded-2xl bg-white p-4"><QRCode value={totpUri} size={176} aria-label="Authenticator uygulamasıyla taranacak BANPAN Store Go QR kodu" /></div>
