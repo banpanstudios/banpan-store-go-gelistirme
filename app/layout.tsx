@@ -10,6 +10,7 @@ import { userSettings } from '@/lib/db/schema'
 import { eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { normalizeStoreTheme } from '@/lib/store-style'
+import { isPartnerPortalRequest } from '@/lib/portal-links'
 
 const playFont = Roboto({ subsets: ['latin', 'latin-ext'], variable: '--font-play', display: 'swap' })
 
@@ -47,11 +48,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const [storeRuntime, initialTheme] = await Promise.all([getStoreRuntime(), getInitialTheme()])
+  const [storeRuntime, initialTheme, partnerPortal] = await Promise.all([getStoreRuntime(), getInitialTheme(), isPartnerPortalRequest()])
   return (
     <html lang="tr" className="bg-background" suppressHydrationWarning>
       <body className={`${playFont.variable} antialiased`} suppressHydrationWarning>
-        <StoreExperience runtime={storeRuntime} initialTheme={initialTheme}>{children}</StoreExperience>
+        <StoreExperience runtime={storeRuntime} initialTheme={initialTheme} partnerPortal={partnerPortal}>{children}</StoreExperience>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

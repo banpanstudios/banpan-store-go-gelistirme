@@ -32,7 +32,7 @@ const watermarkRows = Array.from({ length: 8 }, (_, index) => index)
 
 const authRoutes = ['/sign-in', '/sign-up', '/sign-out', '/forgot-password']
 
-export function StoreExperience({ children, runtime, initialTheme = 'transparent' }: { children: ReactNode; runtime: StoreRuntime; initialTheme?: string }) {
+export function StoreExperience({ children, runtime, initialTheme = 'transparent', partnerPortal = false }: { children: ReactNode; runtime: StoreRuntime; initialTheme?: string; partnerPortal?: boolean }) {
   const pathname = usePathname()
   const router = useRouter()
   const isAdminRoute = pathname.startsWith('/admin')
@@ -40,8 +40,8 @@ export function StoreExperience({ children, runtime, initialTheme = 'transparent
   const [launching, setLaunching] = useState(!isAdminRoute && !isAuthRoute)
   const [storeTheme, setStoreTheme] = useState(() => normalizeStoreTheme(initialTheme))
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
-  const showQuickLinks = !['/', '/apps', '/games', '/sign-in', '/sign-up', '/sign-out', '/forgot-password', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
-  const showAssistant = !['/sign-in', '/sign-up', '/sign-out', '/forgot-password', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
+  const showQuickLinks = !partnerPortal && !['/', '/apps', '/games', '/sign-in', '/sign-up', '/sign-out', '/forgot-password', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
+  const showAssistant = !partnerPortal && !['/sign-in', '/sign-up', '/sign-out', '/forgot-password', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
   const isPlayRoute = ['/', '/apps', '/games'].includes(pathname)
   const themeKey = storeThemeKey(storeTheme)
 
