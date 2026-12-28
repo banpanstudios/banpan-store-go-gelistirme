@@ -13,7 +13,7 @@ const categories = ['Üretkenlik', 'Tasarım', 'İletişim', 'İş', 'Eğitim', 
 const fieldClass = 'h-12 w-full rounded-xl border border-[#dce3ed] bg-white px-4 text-sm outline-none transition placeholder:text-[#97a2b3] focus:border-[#1769e0] focus:ring-4 focus:ring-[#1769e0]/10'
 const areaClass = 'min-h-28 w-full rounded-xl border border-[#dce3ed] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-[#97a2b3] focus:border-[#1769e0] focus:ring-4 focus:ring-[#1769e0]/10'
 
-export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSubmissions, hasSigningKey }: { apps: App[]; initialAppId: string; verified: boolean; userId: string; allowSubmissions: boolean; hasSigningKey: boolean }) {
+export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSubmissions, hasSigningKey, storeHomeHref }: { apps: App[]; initialAppId: string; verified: boolean; userId: string; allowSubmissions: boolean; hasSigningKey: boolean; storeHomeHref: string }) {
   const router = useRouter()
   const [selectedId, setSelectedId] = useState(initialAppId || apps.find((app) => app.status === 'draft')?.id || '')
   const [step, setStep] = useState<'add' | 'submit'>(initialAppId || apps.length ? 'submit' : 'add')
@@ -102,7 +102,7 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSu
   }
 
   return <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
-    <div className="flex flex-wrap items-center justify-between gap-3"><Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-[#68768a] hover:text-[#1769e0]"><ArrowLeft className="size-4" /> Mağazaya dön</Link><Link href="/developer/panel" className="inline-flex items-center gap-2 rounded-xl border border-[#dce3ed] bg-white px-4 py-2.5 text-sm font-semibold text-[#536178] hover:border-[#1769e0]"><UserRound className="size-4" /> Geliştirici hesap merkezi</Link></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><Link href={storeHomeHref} className="inline-flex items-center gap-2 text-sm font-semibold text-[#68768a] hover:text-[#1769e0]"><ArrowLeft className="size-4" /> Mağazaya dön</Link><Link href="/developer/panel" className="inline-flex items-center gap-2 rounded-xl border border-[#dce3ed] bg-white px-4 py-2.5 text-sm font-semibold text-[#536178] hover:border-[#1769e0]"><UserRound className="size-4" /> Geliştirici hesap merkezi</Link></div>
     <div className="mt-7 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
       <section>
         <div className="inline-flex items-center gap-2 rounded-full bg-[#eaf2ff] px-3 py-1.5 text-xs font-bold text-[#1769e0]"><PackagePlus className="size-4" /> YAYINCI MERKEZİ</div>
