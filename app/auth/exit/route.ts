@@ -1,0 +1,26 @@
+import { NextResponse } from 'next/server'
+import { auth } from '@/lib/auth'
+
+const SESSION_COOKIE_NAMES = [
+  'better-auth.session_token',
+  '__Secure-better-auth.session_token',
+  'better-auth.session_data',
+  '__Secure-better-auth.session_data',
+]
+
+export async function GET(request: Request) {
+  const url = new URL(request.url)
+  const destination = url.searchParams.get('to') === 'store' ? '/' : '/sign-in'
+
+  try {
+    await auth.api.signOut({ headers: request.headers })
+  } catch {
+    // The response still expires the session cookies below, so the user is signed out even if revocation fails.
+  }
+
+  const response = NextResponse.redirect(new URL(destination, url.origin))
+  for (const name of SESSION_COOKIE_NAMES) {
+    response.cookies.set(name, '', { maxAge: 0, path: '/', httpOnly: true, secure: name.startsWith('__Secure-') })
+  }
+  return response
+}
