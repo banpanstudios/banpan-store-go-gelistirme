@@ -42,6 +42,13 @@ export function StoreCatalogPage({ title, description, apps, query = '', categor
             <img src={brandLogo} alt="" width={36} height={36} />
             <span>BANPAN <span className="play-logo-dim">Store</span></span>
           </Link>
+          <nav className="play-topnav" aria-label="Ana gezinme">
+            <Link href="/">Ana sayfa</Link>
+            <Link href="/apps" aria-current={!gamesOnly ? 'page' : undefined} className={!gamesOnly ? 'is-active' : undefined}>Uygulamalar</Link>
+            <Link href="/games" aria-current={gamesOnly ? 'page' : undefined} className={gamesOnly ? 'is-active' : undefined}>Oyunlar</Link>
+            <Link href="/crex">Crex</Link>
+            <Link href="/developer/panel">Geliştirici</Link>
+          </nav>
           <form action={basePath} method="get" role="search" className="play-search play-search-desktop">
             <Search aria-hidden="true" />
             <label htmlFor="store-catalog-search" className="sr-only">Mağazada ara</label>

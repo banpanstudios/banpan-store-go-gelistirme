@@ -4,7 +4,7 @@ import { adminSettings, apps, developerProfiles } from '@/lib/db/schema'
 import { headers } from 'next/headers'
 import { desc, eq } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
+import { DeveloperShell } from '@/components/developer-shell'
 import { PublishWorkspace } from '@/components/publish-workspace'
 import { isAccountRestricted } from '@/lib/account-access'
 import { getStoreHomeHref } from '@/lib/portal-links'
@@ -25,14 +25,8 @@ export default async function PublishPage({ searchParams }: { searchParams: Prom
   const storeHomeHref = await getStoreHomeHref()
 
   return (
-    <main className="min-h-screen bg-[#f5f8fc] text-[#172033]">
-      <header className="border-b border-[#e5eaf1] bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-          <Link href={storeHomeHref} className="flex items-center gap-3 font-bold tracking-tight"><span className="flex size-10 items-center justify-center rounded-xl bg-[#1769e0] text-lg text-white">B</span><span>BANPAN <span className="font-normal text-[#718096]">Store Go</span></span></Link>
-          <Link href={storeHomeHref} className="rounded-xl border border-[#dce3ed] px-4 py-2.5 text-sm font-semibold text-[#536178] hover:bg-[#f7f9fc]">Mağazaya dön</Link>
-        </div>
-      </header>
+    <DeveloperShell email={session.user.email} storeHomeHref={storeHomeHref} title="Paket yükle" description="Uygulama bilgilerini ekle, paketini yükle ve inceleme için başvurunu gönder.">
       <PublishWorkspace apps={ownedApps} initialAppId={appId ?? ''} verified={Boolean(session.user.emailVerified)} userId={session.user.id} allowSubmissions={allowSubmissions} hasSigningKey={hasSigningKey} storeHomeHref={storeHomeHref} />
-    </main>
+    </DeveloperShell>
   )
 }
