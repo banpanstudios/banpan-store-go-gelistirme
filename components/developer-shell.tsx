@@ -14,11 +14,11 @@ export function DeveloperShell({ children, email, storeHomeHref, title, descript
   const groups: { heading: string; items: NavItem[] }[] = [
     { heading: 'Genel', items: [
       { label: 'Genel bakış', href: '/developer/panel', icon: LayoutDashboard },
-      { label: 'Analizler', href: '/developer/panel#analizler', icon: BarChart3 },
+      { label: 'Analizler', href: '/developer/analytics', icon: BarChart3 },
     ] },
     { heading: 'Uygulamalar', items: [
       { label: 'Paket yükle', href: '/publish', icon: PackagePlus },
-      { label: 'Uygulamalarım', href: '/developer/panel#uygulamalar', icon: Store },
+      { label: 'Uygulamalarım', href: '/developer/apps', icon: Store },
     ] },
     { heading: 'Büyüme', items: [
       { label: 'Reklam ver', href: '/advertise', icon: Megaphone },
@@ -27,14 +27,12 @@ export function DeveloperShell({ children, email, storeHomeHref, title, descript
     { heading: 'Hesap', items: [
       { label: 'Geliştirici ayarları', href: '/developer/settings', icon: Settings },
       { label: 'Yardım merkezi', href: '/help', icon: HelpCircle },
-      { label: 'Belgeler', href: '/help', icon: BookOpen },
+      { label: 'Belgeler', href: '/developer/docs', icon: BookOpen },
     ] },
   ]
 
   function isActive(href: string) {
-    const path = href.split('#')[0]
-    if (href.includes('#')) return false
-    return pathname === path
+    return pathname === href
   }
 
   const nav = (
