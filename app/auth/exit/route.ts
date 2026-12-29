@@ -9,6 +9,12 @@ const SESSION_COOKIE_NAMES = [
 ]
 
 export async function GET(request: Request) {
+  // Browsers and Next.js prefetch visible links; a prefetch must never end the session.
+  const purpose = `${request.headers.get('purpose') ?? ''}${request.headers.get('sec-purpose') ?? ''}`.toLowerCase()
+  if (request.headers.has('next-router-prefetch') || request.headers.has('rsc') || purpose.includes('prefetch')) {
+    return new Response(null, { status: 204 })
+  }
+
   const url = new URL(request.url)
   const target = url.searchParams.get('to')
   const destination = target === 'store' ? '/' : target === 'signout' ? '/sign-out' : '/sign-in'

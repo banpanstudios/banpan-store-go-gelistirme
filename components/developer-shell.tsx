@@ -74,7 +74,7 @@ export function DeveloperShell({ children, email, storeHomeHref, title, descript
         <div className="flex items-center gap-2">
           <Link href={storeHomeHref} className="dev-shell-top-link">Mağazaya git</Link>
           <span className="dev-shell-user" title={email}>{email}</span>
-          <Link href="/auth/exit?to=signout" className="dev-shell-top-link">Çıkış</Link>
+          <a href="/auth/exit?to=signout" className="dev-shell-top-link">Çıkış</a>
         </div>
       </header>
       <div className="dev-shell-body">
