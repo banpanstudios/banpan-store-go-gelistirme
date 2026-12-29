@@ -195,6 +195,13 @@ export function PlayStore({ user, apps, publishedApps, activeAds, query, onQuery
             <img src={brandLogo} alt="" width={36} height={36} />
             <span>BANPAN <span className="play-logo-dim">Store</span></span>
           </Link>
+          <nav className="play-topnav" aria-label="Ana gezinme">
+            <Link href="/" aria-current="page" className="is-active">Ana sayfa</Link>
+            <Link href="/apps">Uygulamalar</Link>
+            <Link href="/games">Oyunlar</Link>
+            <Link href="/crex">Crex</Link>
+            <Link href="/developer/panel">Geliştirici</Link>
+          </nav>
           {searchForm('desktop')}
           <div className="play-topbar-actions">
             <button type="button" className="play-iconbtn" aria-label="Yardım" onClick={onOpenHelp}>

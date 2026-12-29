@@ -10,7 +10,8 @@ const SESSION_COOKIE_NAMES = [
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
-  const destination = url.searchParams.get('to') === 'store' ? '/' : '/sign-in'
+  const target = url.searchParams.get('to')
+  const destination = target === 'store' ? '/' : target === 'signout' ? '/sign-out' : '/sign-in'
 
   try {
     await auth.api.signOut({ headers: request.headers })

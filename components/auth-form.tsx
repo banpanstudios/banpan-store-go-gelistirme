@@ -5,112 +5,157 @@ import { saveUserContactDetails } from '@/app/actions/settings'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { RingLoader } from '@/components/ring-loader'
+import { useConfirm } from '@/components/confirm-dialog'
 
-const inputClassName = 'h-12 w-full rounded-xl border border-[#deddd9] bg-white px-4 text-sm font-semibold text-[#17191d] outline-none transition placeholder:font-medium placeholder:text-[#9a9ca2] focus-visible:border-[#ed3447] focus-visible:ring-4 focus-visible:ring-[#ed3447]/10'
+type Tone = 'glass' | 'light'
 
-export function AuthForm({ mode, redirectTo = '/' }: { mode: 'sign-in' | 'sign-up'; redirectTo?: string }) {
+const tones = {
+  light: {
+    input: 'h-12 w-full rounded-xl border border-[#deddd9] bg-white px-4 text-sm font-semibold text-[#17191d] outline-none transition placeholder:font-medium placeholder:text-[#9a9ca2] focus-visible:border-[#ed3447] focus-visible:ring-4 focus-visible:ring-[#ed3447]/10',
+    label: 'text-[#101827]',
+    note: 'border-amber-300 bg-amber-50 text-amber-950',
+    group: 'border-[#dce3ed] bg-[#f7f9fc]',
+    groupText: 'text-[#536178]',
+    divider: 'text-[#7c8798]',
+    line: 'bg-[#dce3ed]',
+    secondary: 'border-[#ed3447] bg-white text-[#c52b3a] hover:bg-[#fff5f6]',
+  },
+  glass: {
+    input: 'h-12 w-full rounded-lg border border-white/30 bg-white/[0.06] px-4 text-sm font-semibold text-white outline-none backdrop-blur-sm transition placeholder:font-medium placeholder:text-white/50 hover:border-white/50 focus-visible:border-[#6cb8ff] focus-visible:bg-white/10 focus-visible:ring-4 focus-visible:ring-[#6cb8ff]/20',
+    label: 'text-white',
+    note: 'border-amber-200/40 bg-amber-300/10 text-amber-50',
+    group: 'border-white/20 bg-white/[0.04]',
+    groupText: 'text-white/70',
+    divider: 'text-white/60',
+    line: 'bg-white/20',
+    secondary: 'border-white/40 bg-transparent text-white hover:bg-white/10',
+  },
+} as const
+
+export function AuthForm({ mode, redirectTo = '/', tone = 'light' }: { mode: 'sign-in' | 'sign-up'; redirectTo?: string; tone?: Tone }) {
   const router = useRouter()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [confirm, confirmDialog] = useConfirm()
+  const t = tones[tone]
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!window.confirm(mode === 'sign-in' ? 'Bu mağazaya giriş yapmak istediğinizden emin misiniz? -BANPAN Defender' : 'BANPAN mağazasında hesabınızı oluşturmak istediğinize emin misiniz?')) return
+    const data = new FormData(event.currentTarget)
+    const accepted = await confirm({
+      title: mode === 'sign-in' ? 'Giriş yapılsın mı?' : 'Hesap oluşturulsun mu?',
+      message: mode === 'sign-in' ? 'Bu mağazaya giriş yapmak istediğinizden emin misiniz? -BANPAN Defender' : 'BANPAN mağazasında hesabınızı oluşturmak istediğinize emin misiniz?',
+      confirmLabel: mode === 'sign-in' ? 'Giriş yap' : 'Hesap oluştur',
+    })
+    if (!accepted) return
     setError('')
     setPending(true)
 
-    const data = new FormData(event.currentTarget)
     const email = String(data.get('email'))
     const password = String(data.get('password'))
     const name = String(data.get('name') || '')
-    const result = mode === 'sign-in'
-      ? await authClient.signIn.email({ email, password })
-      : await authClient.signUp.email({ email, password, name })
 
-    if (!result.error && mode === 'sign-up') {
-      try {
-        const contactData = new FormData()
-        for (const field of ['phone', 'country', 'city', 'addressLine']) {
-          const value = data.get(field)
-          if (value) contactData.set(field, value)
-        }
-        await saveUserContactDetails(contactData)
-      } catch {
-        setPending(false)
-        setError('Hesabın oluşturuldu ancak ek iletişim bilgileri kaydedilemedi. Giriş yaptıktan sonra Profil ve ayarlar bölümünden ekleyebilirsin.')
+    try {
+      const result = mode === 'sign-in'
+        ? await authClient.signIn.email({ email, password })
+        : await authClient.signUp.email({ email, password, name })
+
+      if (result.error) {
+        setError(mode === 'sign-in'
+          ? 'Opss birşeyler hatalı lütfen hatalı işmeleri düzeltiniz.'
+          : 'Şuanda geçici sorun yaşıyoruz. Dilerseniz yeniden deneyebilir, bekleyerek deneyebilir veya info@banpansoftware.com adresine yazabilirsiniz.')
         return
       }
-    }
 
-    setPending(false)
-    if (result.error) {
-      setError(mode === 'sign-in'
-        ? 'Opss birşeyler hatalı lütfen hatalı işmeleri düzeltiniz.'
-        : 'Şuanda geçici sorun yaşıyoruz. Dilerseniz yeniden deneyebilir, bekleyerek deneyebilir veya info@banpansoftware.com adresine yazabilirsiniz.')
-    } else if (mode === 'sign-in' && result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect) {
-      router.push(`/two-factor?next=${encodeURIComponent(redirectTo)}`)
-    } else {
-      router.push(`/two-factor/setup?next=${encodeURIComponent(mode === 'sign-up' ? '/' : redirectTo)}`)
-      router.refresh()
+      if (mode === 'sign-up') {
+        try {
+          const contactData = new FormData()
+          for (const field of ['phone', 'country', 'city', 'addressLine']) {
+            const value = data.get(field)
+            if (value) contactData.set(field, value)
+          }
+          await saveUserContactDetails(contactData)
+        } catch {
+          setError('Hesabın oluşturuldu ancak ek iletişim bilgileri kaydedilemedi. Giriş yaptıktan sonra Profil ve ayarlar bölümünden ekleyebilirsin.')
+          return
+        }
+      }
+
+      if (mode === 'sign-in' && result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect) {
+        router.push(`/two-factor?next=${encodeURIComponent(redirectTo)}`)
+      } else {
+        router.push(`/two-factor/setup?next=${encodeURIComponent(mode === 'sign-up' ? '/' : redirectTo)}`)
+        router.refresh()
+      }
+    } catch {
+      setError('Sunucuya ulaşılamadı. Bağlantını kontrol edip yeniden dene.')
+    } finally {
+      setPending(false)
     }
   }
 
   async function signInWithPasskey() {
-    if (!window.confirm('BANPAN mağazasına geçiş anahtarıyla giriş yapmak istediğinize emin misiniz?')) return
+    const accepted = await confirm({ title: 'Geçiş anahtarıyla giriş', message: 'BANPAN mağazasına geçiş anahtarıyla giriş yapmak istediğinize emin misiniz?', confirmLabel: 'Devam et' })
+    if (!accepted) return
     setError('')
     setPending(true)
-    const result = await authClient.signIn.passkey()
-    setPending(false)
-
-    if (result.error) {
-      setError('Hesabınıza ait geçiş anahtarı bulamadık. Bir tane oluşturun.')
-    } else if (result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect) {
-      router.push(`/two-factor?next=${encodeURIComponent(redirectTo)}`)
-    } else {
-      router.push(`/two-factor/setup?next=${encodeURIComponent(redirectTo)}`)
-      router.refresh()
+    try {
+      const result = await authClient.signIn.passkey()
+      if (result.error) {
+        setError('Hesabınıza ait geçiş anahtarı bulamadık. Parolanızla giriş yapıp ayarlardan bir tane oluşturun.')
+      } else if (result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect) {
+        router.push(`/two-factor?next=${encodeURIComponent(redirectTo)}`)
+      } else {
+        router.push(`/two-factor/setup?next=${encodeURIComponent(redirectTo)}`)
+        router.refresh()
+      }
+    } catch {
+      setError('Geçiş anahtarı bu tarayıcıda kullanılamıyor. Parolanızla giriş yapabilirsiniz.')
+    } finally {
+      setPending(false)
     }
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
-      <div role="note" className="auth-email-warning rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950"><strong className="block">Hesap bilgilerinizi giriniz.</strong> Gmail adresleri kabul edilmemektedir. Hesabınız yoksa @sts.com veya @banpansoftware.com uzantılı yeni bir hesap oluşturun (ücretsiz).</div>
+      <div role="note" className={`auth-email-warning rounded-xl border px-4 py-3 text-sm leading-6 ${t.note}`}><strong className="block">Hesap bilgilerinizi giriniz.</strong> Gmail adresleri kabul edilmemektedir. Hesabınız yoksa @sts.com veya @banpansoftware.com uzantılı yeni bir hesap oluşturun (ücretsiz).</div>
       {mode === 'sign-up' && (
         <>
-          <label htmlFor="auth-name" className="grid gap-2 text-sm font-extrabold text-[#101827]">
+          <label htmlFor="auth-name" className={`grid gap-2 text-sm font-extrabold ${t.label}`}>
             Adınız ve soyadınız
-            <input id="auth-name" name="name" autoComplete="name" required className={inputClassName} placeholder="Adınızı ve soyadınızı yazın" />
+            <input id="auth-name" name="name" autoComplete="name" required className={t.input} placeholder="Adınızı ve soyadınızı yazın" />
           </label>
-          <div className="grid gap-4 rounded-2xl border border-[#dce3ed] bg-[#f7f9fc] p-4 sm:grid-cols-2">
-            <p className="text-xs leading-5 text-[#536178] sm:col-span-2">Hesabınıza bazı bilgiler ekleyin. Bu bilgiler puanlar ve iletişim için kullanılacaktır. Telefon numaranız hariç.</p>
-            <label htmlFor="auth-phone" className="grid gap-2 text-sm font-extrabold text-[#101827]">Telefon<input id="auth-phone" name="phone" type="tel" autoComplete="tel" maxLength={40} className={inputClassName} placeholder="+90 5xx xxx xx xx" /></label>
-            <label htmlFor="auth-country" className="grid gap-2 text-sm font-extrabold text-[#101827]">Ülke <input id="auth-country" name="country" autoComplete="country-name" maxLength={100} className={inputClassName} placeholder="Türkiye" /></label>
-            <label htmlFor="auth-city" className="grid gap-2 text-sm font-extrabold text-[#101827]">Şehir / ilçe <input id="auth-city" name="city" autoComplete="address-level2" maxLength={100} className={inputClassName} placeholder="İl ve ilçe" /></label>
-            <label htmlFor="auth-address" className="grid gap-2 text-sm font-extrabold text-[#101827]">Adres bilgisi <input id="auth-address" name="addressLine" autoComplete="address-line1" maxLength={180} className={inputClassName} placeholder="Mahalle veya bölge; kapı numarası yazma" /></label>
+          <div className={`grid gap-4 rounded-xl border p-4 sm:grid-cols-2 ${t.group}`}>
+            <p className={`text-xs leading-5 sm:col-span-2 ${t.groupText}`}>Hesabınıza bazı bilgiler ekleyin. Bu bilgiler puanlar ve iletişim için kullanılacaktır. Telefon numaranız hariç.</p>
+            <label htmlFor="auth-phone" className={`grid gap-2 text-sm font-extrabold ${t.label}`}>Telefon<input id="auth-phone" name="phone" type="tel" autoComplete="tel" maxLength={40} className={t.input} placeholder="+90 5xx xxx xx xx" /></label>
+            <label htmlFor="auth-country" className={`grid gap-2 text-sm font-extrabold ${t.label}`}>Ülke <input id="auth-country" name="country" autoComplete="country-name" maxLength={100} className={t.input} placeholder="Türkiye" /></label>
+            <label htmlFor="auth-city" className={`grid gap-2 text-sm font-extrabold ${t.label}`}>Şehir / ilçe <input id="auth-city" name="city" autoComplete="address-level2" maxLength={100} className={t.input} placeholder="İl ve ilçe" /></label>
+            <label htmlFor="auth-address" className={`grid gap-2 text-sm font-extrabold ${t.label}`}>Adres bilgisi <input id="auth-address" name="addressLine" autoComplete="address-line1" maxLength={180} className={t.input} placeholder="Mahalle veya bölge; kapı numarası yazma" /></label>
           </div>
         </>
       )}
-      <label htmlFor="auth-email" className="grid gap-2 text-sm font-extrabold text-[#101827]">
+      <label htmlFor="auth-email" className={`grid gap-2 text-sm font-extrabold ${t.label}`}>
         E-posta adresiniz
-        <input id="auth-email" name="email" type="email" autoComplete={mode === 'sign-in' ? 'username' : 'email'} required className={inputClassName} placeholder="adiniz@ornek.com" />
+        <input id="auth-email" name="email" type="email" autoComplete={mode === 'sign-in' ? 'username' : 'email'} required className={t.input} placeholder="adiniz@ornek.com" />
       </label>
-      <label htmlFor="auth-password" className="grid gap-2 text-sm font-extrabold text-[#101827]">
+      <label htmlFor="auth-password" className={`grid gap-2 text-sm font-extrabold ${t.label}`}>
         Parolanız
-        <input id="auth-password" name="password" type="password" autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} minLength={8} required className={inputClassName} placeholder={mode === 'sign-in' ? 'Parolanızı girin' : 'En az 8 karakter'} />
+        <input id="auth-password" name="password" type="password" autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} minLength={8} required className={t.input} placeholder={mode === 'sign-in' ? 'Parolanızı girin' : 'En az 8 karakter'} />
       </label>
-      {error && <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-5" onClick={() => setError('')}><section role="alertdialog" aria-modal="true" aria-labelledby="auth-error-title" className="w-full max-w-md rounded-3xl border border-[#f1d4d7] bg-white p-7 text-center shadow-2xl" onClick={(event) => event.stopPropagation()}><div aria-hidden="true" className="mx-auto grid size-12 place-items-center rounded-2xl bg-[#fff0f1] text-lg font-black text-[#c52b3a]">!</div><h2 id="auth-error-title" className="mt-4 text-xl font-black text-[#17191d]">İşlem tamamlanamadı</h2><p role="alert" className="mt-2 text-sm leading-6 text-[#555b65]">{error}</p><button type="button" autoFocus onClick={() => setError('')} className="mt-6 min-h-11 rounded-xl bg-[#ed3447] px-6 py-3 text-sm font-extrabold text-white hover:bg-[#d52d3e]">Anladım</button></section></div>}
-      <button disabled={pending} aria-busy={pending} className="flex h-12 items-center justify-center gap-3 rounded-xl bg-[#ed3447] text-sm font-extrabold text-white shadow-sm transition hover:bg-[#d52d3e] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ed3447]/25 disabled:cursor-wait disabled:opacity-60">
+      {error && <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-5" onClick={() => setError('')}><section role="alertdialog" aria-modal="true" aria-labelledby="auth-error-title" className="w-full max-w-md rounded-2xl border border-[#f1d4d7] bg-white p-7 text-center shadow-2xl" onClick={(event) => event.stopPropagation()}><div aria-hidden="true" className="mx-auto grid size-12 place-items-center rounded-2xl bg-[#fff0f1] text-lg font-black text-[#c52b3a]">!</div><h2 id="auth-error-title" className="mt-4 text-xl font-black text-[#17191d]">İşlem tamamlanamadı</h2><p role="alert" className="mt-2 text-sm leading-6 text-[#555b65]">{error}</p><button type="button" autoFocus onClick={() => setError('')} className="mt-6 min-h-11 rounded-lg bg-[#0067c0] px-6 py-3 text-sm font-extrabold text-white hover:bg-[#005aa7]">Anladım</button></section></div>}
+      <button disabled={pending} aria-busy={pending} className="flex h-12 items-center justify-center gap-3 rounded-lg bg-[#0067c0] text-sm font-extrabold text-white shadow-sm transition hover:bg-[#005aa7] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#6cb8ff]/40 disabled:cursor-wait disabled:opacity-60">
         {pending && <RingLoader size={28} />}
         {pending ? 'İşleminiz sürüyor…' : mode === 'sign-in' ? 'Giriş yapınız' : 'Hesabınızı oluşturunuz'}
       </button>
       {mode === 'sign-in' && (
         <>
-          <div className="flex items-center gap-3 text-xs font-semibold text-[#7c8798]" aria-hidden="true"><span className="h-px flex-1 bg-[#dce3ed]" /> veya <span className="h-px flex-1 bg-[#dce3ed]" /></div>
-          <button type="button" disabled={pending} onClick={signInWithPasskey} className="h-12 rounded-xl border border-[#ed3447] bg-white text-sm font-extrabold text-[#c52b3a] transition hover:bg-[#fff5f6] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ed3447]/15 disabled:cursor-wait disabled:opacity-60">
+          <div className={`flex items-center gap-3 text-xs font-semibold ${t.divider}`} aria-hidden="true"><span className={`h-px flex-1 ${t.line}`} /> veya <span className={`h-px flex-1 ${t.line}`} /></div>
+          <button type="button" disabled={pending} onClick={signInWithPasskey} className={`h-12 rounded-lg border text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#6cb8ff]/30 disabled:cursor-wait disabled:opacity-60 ${t.secondary}`}>
             Geçiş anahtarıyla giriş yapınız
           </button>
         </>
       )}
+      {confirmDialog}
     </form>
   )
 }

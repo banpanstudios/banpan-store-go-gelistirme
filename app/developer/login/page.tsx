@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { AuthForm } from '@/components/auth-form'
-import { LoginShowcase } from '@/components/login-showcase'
-import { BanpanWordmark } from '@/components/banpan-brand'
+import { AuthVideoShell } from '@/components/auth-video-shell'
 import { getStoreHomeHref, getStoreSignInHref } from '@/lib/portal-links'
 
 export default async function DeveloperLoginPage() {
@@ -9,19 +8,21 @@ export default async function DeveloperLoginPage() {
   const storeSignInHref = await getStoreSignInHref()
 
   return (
-    <main data-animations-enabled="false" className="min-h-screen bg-[#f7f7f5] text-[#17191d] lg:grid lg:min-h-screen lg:grid-cols-[1.08fr_.92fr]">
-      <LoginShowcase />
-      <section className="relative flex min-h-screen flex-col justify-center px-6 py-10 sm:px-12 lg:px-14 xl:px-20">
-        <Link href={storeHomeHref} className="absolute left-6 top-6 sm:left-12 sm:top-8 lg:left-14 xl:left-20" aria-label="BANPAN Store Go ana sayfa"><BanpanWordmark /></Link>
-        <div className="mx-auto w-full max-w-md pt-16">
-          <Link href={storeSignInHref} className="mb-5 inline-flex text-xs font-bold text-[#777b83] transition hover:text-[#d52d3e]">← Kullanıcı gerişine dönün.</Link>
-          <p className="mb-5 inline-flex rounded-full border border-[#f1d4d7] bg-white px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[.16em] text-[#c52b3a]">Geliştirici merkezi</p>
-          <h1 className="text-4xl font-black tracking-[-.055em] text-[#111319] sm:text-5xl">DeveLoper Grişine Hoş Geldiniz</h1>
-          <p className="mt-3 text-sm font-medium leading-6 text-[#686c74]">Oturum açtığınız hesabı kullanın aynı zamanda şifresini. | ! Dikkat: Hesabınız kişisel hesab yerine geliştirici hesabı olur. Lütfen yeni hesap açmayı tercih edin. *Önerilir.</p>
-          <div className="mt-7 rounded-[1.75rem] border border-[#e5e4e1] bg-white p-6 shadow-[0_24px_70px_-45px_rgba(23,25,29,.32)] sm:p-8"><AuthForm mode="sign-in" redirectTo="/developer/panel" /></div>
-          <p className="mt-6 text-center text-sm text-[#686c74]">Henüz başvurmadınız mı? <Link href="/developer" className="font-bold text-[#d52d3e] underline underline-offset-4">Geliştirici ol</Link></p>
-        </div>
+    <AuthVideoShell
+      homeHref={storeHomeHref}
+      title="BANPAN iş ortağı merkezi"
+      eyebrow="BANPAN Developer"
+      copy="Uygulamalarını yükle, incelemeyi takip et, yayıncı profilini ve reklamlarını tek yerden yönet."
+      points={['Uygulama ve oyun gönderimi', 'İnceleme ve sertifikasyon takibi', 'Yayıncı kimliği ve imza anahtarları']}
+    >
+      <section className="auth-video-card" aria-labelledby="devlogin-title">
+        <Link href={storeSignInHref} className="auth-card-link mb-4 inline-flex text-xs font-bold">← Kullanıcı girişine dön</Link>
+        <p className="auth-card-badge"><span aria-hidden="true" /> Geliştirici merkezi</p>
+        <h2 id="devlogin-title" className="text-3xl font-black tracking-[-.04em] text-white">Geliştirici girişi</h2>
+        <p className="mt-2 text-sm font-medium leading-6 text-white/75">Hesabınızla oturum açın. Kişisel hesap yerine ayrı bir geliştirici hesabı kullanmanız önerilir.</p>
+        <div className="mt-6"><AuthForm mode="sign-in" redirectTo="/developer/panel" tone="glass" /></div>
+        <p className="mt-5 text-center text-sm text-white/75">Henüz başvurmadınız mı? <Link href="/developer" className="auth-card-link font-bold">Geliştirici ol</Link></p>
       </section>
-    </main>
+    </AuthVideoShell>
   )
 }
