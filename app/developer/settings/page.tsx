@@ -7,6 +7,7 @@ import { auth } from '@/lib/auth'
 import { isAccountRestricted } from '@/lib/account-access'
 import { db } from '@/lib/db'
 import { developerProfiles, userSettings } from '@/lib/db/schema'
+import { DeveloperAccessKey } from '@/components/developer-access-key'
 import { DeveloperSigningKey } from '@/components/developer-signing-key'
 import { DeveloperIdentityPanel } from '@/components/developer-identity-panel'
 import { getDeveloperSecurityOverview } from '@/lib/security/developer-registry'
@@ -38,6 +39,7 @@ export default async function DeveloperSettingsPage() {
           <button className="dev-btn w-fit">Profili kaydet</button>
         </form>
       </section>
+      <DeveloperAccessKey prefix={profile?.accessKeyPrefix ?? null} active={profile?.accessKeyActive ?? false} createdAt={profile?.accessKeyCreatedAt ? profile.accessKeyCreatedAt.toLocaleDateString('tr-TR') : null} />
       <div className="dev-light max-w-3xl"><DeveloperSigningKey initialPublicKey={profile?.signingPublicKey ?? null} /></div>
       <div className="dev-light max-w-3xl"><DeveloperIdentityPanel identity={securityOverview.identity} keys={securityOverview.keys} publisher={securityOverview.publisher} /></div>
       <section className="dev-card max-w-3xl">

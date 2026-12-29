@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, desc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { apps, authenticodeJobs, developerKeyHistory, digitalSignatures, packageSecurityAnalyses, signingCertificates, user } from '@/lib/db/schema'
+import { apps, authenticodeJobs, developerKeyHistory, developerProfiles, digitalSignatures, packageSecurityAnalyses, signingCertificates, user } from '@/lib/db/schema'
 import { verifyDeveloperDigestSignature } from '@/lib/package-signing'
 import { recordAudit } from './audit'
 import { buildBanpanPayload, loadCentralSigner, signBanpanPayload, verifyBanpanPayload, type BanpanSignaturePayload } from './banpan-signature'
@@ -254,6 +254,10 @@ export async function runPublishSecurityWorkflow(appId: string, options: { actor
       await recordAudit({ actor: options.actor ?? 'system', actorId: options.actorId ?? null, action: 'developer.authorization.denied', targetType: 'developer', targetId: identity.developerId, severity: 'warning', outcome: 'denied', message: `Yetkisiz geliştirici güvenlik akışı engellendi (${identity.status}).` })
       throw new SecurityWorkflowError('DEVELOPER_NOT_VERIFIED', 'Geliştirici kimliği doğrulanmamış veya yetkisi kaldırılmış. Güvenlik akışı durduruldu.')
     }
+    const [accessProfile] = await db.select({ active: developerProfiles.accessKeyActive }).from(developerProfiles).where(eq(developerProfiles.userId, app.userId)).limit(1)
+    if (!accessProfile?.active) {
+      throw new SecurityWorkflowError('ACCESS_KEY_INACTIVE', 'Geliştirici erişim anahtarı aktif değil. Geliştirici ayarlarından erişim anahtarı oluşturup etkinleştir.')
+    }
     if (!app.packageSignature || !app.packageSignatureVerified) {
       throw new SecurityWorkflowError('PACKAGE_SIGNATURE_INVALID', 'Paket geliştirici imzası doğrulanmadan güvenlik akışı başlatılamaz.')
     }
@@ -282,7 +286,7 @@ export async function runPublishSecurityWorkflow(appId: string, options: { actor
     throw cause instanceof SecurityWorkflowError ? cause : new SecurityWorkflowError('SECURITY_ANALYSIS_FAILED', message)
   }
   const report = analysis.report
-  const normalizedFormat = report.detectedFileType === 'MSIX' ? 'MSIX' : report.detectedFileType === 'PWA ZIP' ? 'PWA ZIP' : app.packageFormat || report.declaredFormat
+  const normalizedFormat = 'ZIP'
   await db
     .update(apps)
     .set({
@@ -290,6 +294,7 @@ export async function runPublishSecurityWorkflow(appId: string, options: { actor
       packageFormat: normalizedFormat,
       packageSecurityPassed: report.passed,
       packageSecurityReason: report.failureReason,
+      metaVerifierPassed: Boolean(report.manifest.hasVerificationMarker),
       packageManifestPublisher: report.manifest.publisher ?? '',
       developerId,
       updatedAt: new Date(),
@@ -313,8 +318,8 @@ export async function runPublishSecurityWorkflow(appId: string, options: { actor
     }
   }
 
-  const signatureType = report.detectedFileType === 'MSIX' ? 'windows_authenticode' : report.detectedFileType === 'PWA ZIP' ? 'pwa_ed25519' : null
-  if (!signatureType) throw new SecurityWorkflowError('UNSUPPORTED_PACKAGE', 'Yalnızca MSIX veya doğrulanmış PWA ZIP paketleri imzalanabilir.')
+  const signatureType = 'pwa_ed25519' as const
+  if (report.detectedFileType !== 'ZIP' && report.detectedFileType !== 'PWA ZIP') throw new SecurityWorkflowError('UNSUPPORTED_PACKAGE', 'Yalnızca mağaza ZIP paketleri kabul edilir.')
 
   const signer = loadCentralSigner()
   if (!signer) {
@@ -361,29 +366,9 @@ export async function runPublishSecurityWorkflow(appId: string, options: { actor
     .where(eq(apps.id, app.id))
   await recordAudit({ actor: options.actor ?? 'system', actorId: options.actorId ?? null, action: 'banpan.signature.created', targetType: 'app', targetId: app.id, message: 'BANPAN Developer Digital Signature oluşturuldu.', detail: { signatureType, keyId: signer.keyId, developerId, sha256: sha256Hex(banpanSignature) } })
 
-  if (signatureType === 'pwa_ed25519') {
-    await db.update(apps).set({ authenticodeStatus: 'not_required', authenticodeJobId: '', updatedAt: new Date() }).where(eq(apps.id, app.id))
-    await recordAudit({ actor: options.actor ?? 'system', actorId: options.actorId ?? null, action: 'pwa.verification.passed', targetType: 'app', targetId: app.id, message: 'PWA paketi storego-verification.txt, web manifest, SHA-256 ve Ed25519 imza doğrulamalarından geçti.', detail: { sha256: report.sha256, developerId } })
-    return { ok: true as const, signatureType, report, publisher: publisherName, jobId: null, certificate: null }
-  }
-
-  try {
-    const signed = await signWithAuthenticode({
-      appId: app.id,
-      userId: isAdmin ? null : app.userId,
-      packageUrl: app.packageUrl,
-      fileName,
-      fileType: 'msix',
-      publisher: publisherName,
-      sha256Before: report.sha256,
-      createdBy: options.actor ?? 'system',
-    })
-    return { ok: true as const, signatureType, report, publisher: publisherName, jobId: signed.jobId, certificate: signed.result.certificate }
-  } catch (cause) {
-    const message = cause instanceof Error ? cause.message : 'Authenticode imzalama başarısız oldu.'
-    await recordAudit({ actor: options.actor ?? 'system', actorId: options.actorId ?? null, action: 'publish.blocked', targetType: 'app', targetId: app.id, severity: 'error', outcome: 'failure', message: `Yayın, Authenticode imzalama başarısız olduğu için engellendi: ${message}` })
-    throw cause
-  }
+  await db.update(apps).set({ authenticodeStatus: 'not_required', authenticodeJobId: '', updatedAt: new Date() }).where(eq(apps.id, app.id))
+  await recordAudit({ actor: options.actor ?? 'system', actorId: options.actorId ?? null, action: 'package.verification.passed', targetType: 'app', targetId: app.id, message: 'ZIP paketi BANPAN TXT Meta Verifier, SHA-256 ve Ed25519 imza doğrulamalarından geçti.', detail: { sha256: report.sha256, developerId } })
+  return { ok: true as const, signatureType, report, publisher: publisherName, jobId: null, certificate: null }
 }
 
 export async function syncSigningCertificates(actorId?: string) {
@@ -433,7 +418,7 @@ export async function verifyAppSecurityState(appId: string) {
   }
   if (!banpanValid) return { ...base, eligible: false, reason: 'BANPAN dijital imza kaydı kriptografik olarak doğrulanamadı.' }
 
-  if (app.packageFileType === 'PWA ZIP' || app.authenticodeStatus === 'not_required') {
+  if (app.packageFileType === 'ZIP' || app.packageFileType === 'PWA ZIP' || app.authenticodeStatus === 'not_required') {
     return { ...base, eligible: true, reason: '' }
   }
   if (app.packageFileType === 'MSIX') {

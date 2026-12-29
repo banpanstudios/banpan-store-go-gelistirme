@@ -2,7 +2,7 @@
 
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
-import { adminSettings, apps, packageUploadVerifications, publishRequests } from '@/lib/db/schema'
+import { adminSettings, apps, developerProfiles, packageUploadVerifications, publishRequests } from '@/lib/db/schema'
 import { headers } from 'next/headers'
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
@@ -52,8 +52,8 @@ export async function createApp(formData: FormData) {
   } catch {
     throw new Error('Önce uygulama paketini yükle.')
   }
-  if (parsedPackageUrl.protocol !== 'https:' || parsedPackageUrl.search || parsedPackageUrl.hash || !parsedPackageUrl.hostname.endsWith('.public.blob.vercel-storage.com') || !parsedPackageUrl.pathname.startsWith(`/packages/${ownerId}/`) || !/\.(msix|zip)$/i.test(parsedPackageUrl.pathname)) {
-    throw new Error('Yalnızca hesabınıza yüklenmiş MSIX veya doğrulanabilir PWA ZIP paketleri kabul edilir.')
+  if (parsedPackageUrl.protocol !== 'https:' || parsedPackageUrl.search || parsedPackageUrl.hash || !parsedPackageUrl.hostname.endsWith('.public.blob.vercel-storage.com') || !parsedPackageUrl.pathname.startsWith(`/packages/${ownerId}/`) || !/\.zip$/i.test(parsedPackageUrl.pathname)) {
+    throw new Error('Yalnızca hesabınıza yüklenmiş mağaza ZIP paketleri kabul edilir. APK ve MSIX desteklenmez.')
   }
   const [verifiedPackage] = await db.select().from(packageUploadVerifications).where(and(eq(packageUploadVerifications.packageUrl, packageUrl), eq(packageUploadVerifications.userId, ownerId))).limit(1)
   if (!verifiedPackage?.formatVerified || !verifiedPackage.signatureVerified) return { ok: false as const, error: 'Paket yüklemesi tamamlanmadan önce geliştirici imzası doğrulanmadı. Anahtarı kontrol edip yeniden yükle.' }
@@ -88,6 +88,17 @@ export async function unpublishApp(appId: string) {
   revalidatePath('/publish')
 }
 
+function parseScreenshots(raw: string, ownerId: string) {
+  let list: unknown
+  try { list = JSON.parse(raw) } catch { throw new Error('Ekran görüntüleri okunamadı.') }
+  if (!Array.isArray(list) || list.length > 8) throw new Error('En fazla 8 ekran görüntüsü yükleyebilirsin.')
+  return list.map((item) => {
+    const url = new URL(String(item))
+    if (url.protocol !== 'https:' || url.search || url.hash || !url.hostname.endsWith('.public.blob.vercel-storage.com') || !url.pathname.startsWith(`/screenshots/${ownerId}/`) || !/\.(png|jpe?g|webp)$/i.test(url.pathname)) throw new Error('Ekran görüntüsü adresi geçersiz.')
+    return url.toString()
+  })
+}
+
 function validatePreviewUrl(value: string) {
   const trimmed = value.trim()
   if (!trimmed) return ''
@@ -115,6 +126,17 @@ export async function submitPublishRequest(formData: FormData) {
   const submissionId = randomInt(10_000_000_000, 100_000_000_000).toString()
   if (!owned[0].packageUrl) throw new Error('İnceleme için yüklenmiş bir paket bulunamadı.')
   if (!owned[0].packageSignatureVerified) throw new Error('İnceleme başvurusu için paketi geliştirici özel anahtarınla imzala ve yeniden yükle.')
+  const publishMode = String(formData.get('publishMode') || 'immediate')
+  if (!['immediate', 'scheduled', 'after_certification'].includes(publishMode)) throw new Error('Yayın tercihi geçersiz.')
+  let scheduledPublishAt: Date | null = null
+  if (publishMode === 'scheduled') {
+    scheduledPublishAt = new Date(String(formData.get('scheduledPublishAt') || ''))
+    if (Number.isNaN(scheduledPublishAt.getTime()) || scheduledPublishAt.getTime() < Date.now() + 60_000 || scheduledPublishAt.getTime() > Date.now() + 365 * 86_400_000) throw new Error('Yayın tarihi gelecekte ve en fazla 1 yıl içinde olmalı.')
+  }
+  const screenshots = parseScreenshots(String(formData.get('screenshots') || '[]'), ownerId)
+  if (screenshots.length < 2) throw new Error('Sertifikasyon incelemesi için en az 2 ekran görüntüsü yükle.')
+  const [accessProfile] = await db.select({ active: developerProfiles.accessKeyActive }).from(developerProfiles).where(eq(developerProfiles.userId, ownerId)).limit(1)
+  if (!accessProfile?.active) throw new Error('Geliştirici ayarlarından erişim anahtarını oluşturup etkinleştirmeden başvuru gönderemezsin.')
   const uploadReason = String(formData.get('packageReason') ?? '').trim()
   const submittedPackageName = String(formData.get('packageName') ?? owned[0].packageName).trim()
   if (uploadReason.length < 10 || uploadReason.length > 1200) throw new Error('Paketin amacını 10–1200 karakter arasında açıkla.')
@@ -130,10 +152,14 @@ export async function submitPublishRequest(formData: FormData) {
     revalidatePath('/publish')
     return { ok: false as const, error: reason }
   }
-  const verifiedFormat = workflowResult.report.detectedFileType === 'MSIX' ? 'MSIX' : 'PWA ZIP'
-  await db.update(apps).set({ packageFormat: verifiedFormat, packageFormatVerified: true, packageFileName, packageName: submittedPackageName, reviewStage: 'certification', reviewReason: null, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
+  const verifiedFormat = 'ZIP' as const
+  await db.update(apps).set({ packageFormat: verifiedFormat, packageFormatVerified: true, packageFileName, packageName: submittedPackageName, reviewStage: 'certification', reviewReason: null, screenshots, scheduledPublishAt, metaVerifierPassed: true, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
   const answers = {
     submissionId,
+    publishMode,
+    scheduledPublishAt: scheduledPublishAt?.toISOString() ?? null,
+    screenshots,
+    metaVerifierPassed: true,
     packageName: submittedPackageName,
     packageFileName,
     packageFormat: verifiedFormat,
@@ -164,4 +190,13 @@ export async function submitPublishRequest(formData: FormData) {
   await db.update(apps).set({ status: 'pending_review', reviewStage: 'certification', reviewReason: null, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
   revalidatePath('/')
   return { ok: true as const, submissionId }
+}
+
+export async function publishApprovedApp(appId: string) {
+  const ownerId = await userId()
+  const result = await db.update(apps).set({ status: 'published', reviewStage: 'published', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId), eq(apps.status, 'approved_waiting'))).returning({ id: apps.id })
+  if (result.length === 0) throw new Error('Yalnızca sertifikasyonu geçmiş uygulamalar yayınlanabilir.')
+  revalidatePath('/')
+  revalidatePath('/developer/apps')
+  revalidatePath('/developer/panel')
 }

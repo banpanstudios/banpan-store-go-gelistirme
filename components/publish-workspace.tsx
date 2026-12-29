@@ -4,6 +4,7 @@ import { createApp, submitPublishRequest } from '@/app/actions/apps'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { upload } from '@vercel/blob/client'
 import { uploadPackageFile } from '@/components/package-upload'
 import { signPackageFile } from '@/lib/package-signing-client'
 import { ArrowLeft, ArrowUpRight, Check, FileUp, PackagePlus, ShieldCheck, UserRound } from 'lucide-react'
@@ -13,7 +14,7 @@ const categories = ['Üretkenlik', 'Tasarım', 'İletişim', 'İş', 'Eğitim', 
 const fieldClass = 'h-12 w-full rounded-xl border border-[#dce3ed] bg-white px-4 text-sm outline-none transition placeholder:text-[#97a2b3] focus:border-[#0067c0] focus:ring-4 focus:ring-[#0067c0]/10'
 const areaClass = 'min-h-28 w-full rounded-xl border border-[#dce3ed] bg-white px-4 py-3 text-sm outline-none transition placeholder:text-[#97a2b3] focus:border-[#0067c0] focus:ring-4 focus:ring-[#0067c0]/10'
 
-export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSubmissions, hasSigningKey, storeHomeHref }: { apps: App[]; initialAppId: string; verified: boolean; userId: string; allowSubmissions: boolean; hasSigningKey: boolean; storeHomeHref: string }) {
+export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSubmissions, hasSigningKey, hasAccessKey, storeHomeHref }: { apps: App[]; initialAppId: string; verified: boolean; userId: string; allowSubmissions: boolean; hasSigningKey: boolean; hasAccessKey: boolean; storeHomeHref: string }) {
   const router = useRouter()
   const [selectedId, setSelectedId] = useState(initialAppId || apps.find((app) => app.status === 'draft')?.id || '')
   const [step, setStep] = useState<'add' | 'submit'>(initialAppId || apps.length ? 'submit' : 'add')
@@ -23,6 +24,7 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSu
   const [pending, setPending] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const [publishMode, setPublishMode] = useState<'immediate' | 'scheduled' | 'after_certification'>('immediate')
   const selected = apps.find((app) => app.id === selectedId)
 
   async function addApplication(formData: FormData) {
@@ -49,7 +51,7 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSu
       const file = formData.get('package')
       if (!(file instanceof File) || file.size === 0) throw new Error('Yüklenecek uygulama paketini seç.')
       if (file.size > 250 * 1024 * 1024) throw new Error('Paket boyutu 250 MB altında olmalı.')
-      if (!/\.(msix|zip)$/i.test(file.name)) throw new Error('Yalnızca MSIX veya PWA ZIP paketleri yüklenebilir.')
+      if (!/\.zip$/i.test(file.name)) throw new Error('Yalnızca mağaza ZIP paketi (.zip) yüklenebilir. APK kabul edilmez.')
       const signingKeyFile = formData.get('signingKeyFile')
       const signingKeyPassphrase = String(formData.get('signingKeyPassphrase') ?? '')
       if (!hasSigningKey) throw new Error('Paket yüklemeden önce Geliştirici ayarları bölümünden Ed25519 anahtar çifti oluştur.')
@@ -78,20 +80,31 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSu
       setStep('submit')
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : ''
-      setError(/401|unauthorized|unauthenticated/i.test(message) ? 'Oturum doğrulanamadı (401). Yeniden giriş yapıp paketi tekrar yükle.' : message || 'Paket yüklenemedi. MSIX/PWA ZIP paket biçimini ve oturumunu kontrol et.')
+      setError(/401|unauthorized|unauthenticated/i.test(message) ? 'Oturum doğrulanamadı (401). Yeniden giriş yapıp paketi tekrar yükle.' : message || 'Paket yüklenemedi. ZIP paketini, banpan-meta-verifier.txt dosyasını ve oturumunu kontrol et.')
     } finally { setPending(false); setUploadProgress(null) }
   }
 
   async function sendApplication(formData: FormData) {
     setPending(true); setError('')
     try {
+      const shots = formData.getAll('screenshotFiles').filter((item): item is File => item instanceof File && item.size > 0)
+      if (shots.length < 2 || shots.length > 8) throw new Error('Sertifikasyon için 2 ile 8 arasında ekran görüntüsü seç.')
+      const urls: string[] = []
+      for (const shot of shots) {
+        if (!/\.(png|jpe?g|webp)$/i.test(shot.name) || shot.size > 8 * 1024 * 1024) throw new Error('Ekran görüntüleri PNG, JPG veya WebP olmalı ve 8 MB altında kalmalı.')
+        const safeName = shot.name.replace(/[^a-zA-Z0-9._-]/g, '-')
+        const blob = await upload(`screenshots/${userId.replace(/[^a-zA-Z0-9_-]/g, '')}/${crypto.randomUUID()}-${safeName}`, shot, { access: 'public', handleUploadUrl: '/api/apps/screenshots/upload', contentType: shot.type })
+        urls.push(blob.url)
+      }
+      formData.delete('screenshotFiles')
+      formData.set('screenshots', JSON.stringify(urls))
       const result = await submitPublishRequest(formData)
       if (!result.ok) {
         setError(result.error)
         router.refresh()
         return
       }
-      setNotice(`Yayın başvurun alındı. Başvuru kimliğin: ${result.submissionId}. Bu kimliği destek görüşmelerinde kullan.`)
+      setNotice(`Başvurun alındı ve otomatik kontrolden geçti. Yönetici sertifikasyonuna aktarıldı. Başvuru kimliğin: ${result.submissionId}.`)
       router.refresh()
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : ''
@@ -106,6 +119,7 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSu
       <section>
         {!verified && <div role="alert" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">Yayınlama için doğrulanmış bir hesap gerekir. E-posta adresini doğruladıktan sonra bu sayfadan devam edebilirsin.</div>}
         {!allowSubmissions && <div role="status" className="mt-6 rounded-2xl border border-[#dce3ed] bg-[#eef2f7] p-4 text-sm leading-6 text-[#536178]">Yönetici yeni uygulama başvurularını geçici olarak duraklattı. Paket yükleme ve yayın başvurusu yeniden açılana kadar kullanılamıyor.</div>}
+        {!hasAccessKey && <div role="status" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">Paket yüklemek için <Link href="/developer/settings" className="font-bold underline">geliştirici ayarlarından</Link> rastgele erişim anahtarını oluşturup etkinleştir.</div>}
         {!hasSigningKey && <div role="status" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">Önce <Link href="/developer/settings" className="font-bold underline">geliştirici ayarlarından</Link> bir Ed25519 anahtarı oluştur. Özel anahtar şifreli dosya olarak cihazında kalır; sunucuya yalnızca açık anahtar kaydedilir.</div>}
         <div className="mt-8 flex flex-wrap items-center gap-2 rounded-2xl border border-[#e3e9f1] bg-white p-2 sm:w-fit">
           <button type="button" onClick={() => setStep('add')} className={`rounded-xl px-4 py-2.5 text-sm font-bold ${step === 'add' ? 'bg-[#172033] text-white' : 'text-[#758196] hover:bg-[#f5f7fa]'}`}>01 <span className="ml-1">Uygulama bilgileri</span></button>
@@ -122,16 +136,16 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSu
               <label className="grid gap-2 text-sm font-semibold sm:col-span-2">Paket yükleme nedeni<textarea className={areaClass} name="packageReason" required minLength={10} maxLength={1200} value={packageReason} onChange={(event) => setPackageReason(event.target.value)} placeholder="Bu paketin amacını ve neden mağazaya yüklendiğini açıkla." /></label>
               <label className="grid gap-2 text-sm font-semibold sm:col-span-2">Kategori<select className={fieldClass} name="category">{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
               <label className="grid gap-2 text-sm font-semibold sm:col-span-2">Kısa açıklama<textarea className={areaClass} name="description" required minLength={10} placeholder="Uygulaman ne işe yarıyor? En az 10 karakter." /></label>
-              <label className="sm:col-span-2"><span className="mb-2 block text-sm font-semibold">Uygulama paketi</span><span className="flex cursor-pointer flex-col items-center rounded-2xl border border-dashed border-[#b8c8dd] bg-[#f7faff] px-5 py-8 text-center transition hover:border-[#0067c0]"><FileUp className="size-7 text-[#0067c0]" /><span className="mt-3 text-sm font-bold">MSIX veya PWA ZIP dosyanı seç</span><span className="mt-1 max-w-2xl text-xs leading-5 text-[#7b8798]">MSIX imzalı paket veya index.html + manifest + service worker içeren PWA ZIP · En fazla 250 MB. Paketin kökünde storego-verification.txt bulunmalı ve içinde 175069 yazmalı.</span><input name="package" type="file" required accept=".msix,.zip,application/vnd.ms-appx,application/msix,application/octet-stream,application/zip" className="mt-4 max-w-full text-sm" /></span></label>
+              <label className="sm:col-span-2"><span className="mb-2 block text-sm font-semibold">Uygulama paketi</span><span className="flex cursor-pointer flex-col items-center rounded-2xl border border-dashed border-[#b8c8dd] bg-[#f7faff] px-5 py-8 text-center transition hover:border-[#0067c0]"><FileUp className="size-7 text-[#0067c0]" /><span className="mt-3 text-sm font-bold">Mağaza ZIP paketini seç</span><span className="mt-1 max-w-2xl text-xs leading-5 text-[#7b8798]">Yalnızca .zip · En fazla 250 MB · APK desteklenmez. Paketin kökünde banpan-meta-verifier.txt bulunmalı ve içinde 175069 yazmalı; sistem bunu otomatik doğrular.</span><input name="package" type="file" required accept=".zip,application/zip,application/x-zip-compressed" className="mt-4 max-w-full text-sm" /></span></label>
               <label className="grid gap-2 text-sm font-semibold sm:col-span-2">Şifreli özel anahtar yedeği<input name="signingKeyFile" type="file" required accept=".json,application/json" className="h-12 w-full rounded-xl border border-[#dce3ed] bg-white px-3 py-2 text-sm" /><span className="text-xs font-normal leading-5 text-[#718096]">Özel anahtar dosyası ve parola yalnızca tarayıcıda kullanılır; sunucuya gönderilmez.</span></label>
               <label className="grid gap-2 text-sm font-semibold sm:col-span-2">Özel anahtar parolası<input name="signingKeyPassphrase" type="password" required minLength={12} maxLength={200} autoComplete="off" className={fieldClass} placeholder="Anahtar yedeğini oluştururken belirlediğin parola" /></label>
             </div>
             {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-            <button disabled={pending || !verified || !allowSubmissions || !hasSigningKey} className="h-12 rounded-xl bg-[#0067c0] px-5 font-bold text-white transition hover:bg-[#1258bd] disabled:cursor-not-allowed disabled:opacity-50">{pending ? uploadProgress === null ? 'İmzalanıyor / kaydediliyor…' : `Paket yükleniyor: %${uploadProgress}` : 'İmzala, yükle ve devam et'} <ArrowUpRight className="ml-2 inline size-4" /></button>
+            <button disabled={pending || !verified || !allowSubmissions || !hasSigningKey || !hasAccessKey} className="h-12 rounded-xl bg-[#0067c0] px-5 font-bold text-white transition hover:bg-[#1258bd] disabled:cursor-not-allowed disabled:opacity-50">{pending ? uploadProgress === null ? 'İmzalanıyor / kaydediliyor…' : `Paket yükleniyor: %${uploadProgress}` : 'İmzala, yükle ve devam et'} <ArrowUpRight className="ml-2 inline size-4" /></button>
           </form> : <form action={sendApplication} className="grid gap-5">
             <div><h2 className="text-xl font-bold">Yayın başvurusu</h2><p className="mt-1 text-sm text-[#718096]">Mağaza ekibinin değerlendirmesi için bilgileri tamamla.</p></div>
             <label className="grid gap-2 text-sm font-semibold">Başvurulacak uygulama<select name="appId" required value={selectedId} onChange={(event) => { const nextApp = apps.find((app) => app.id === event.target.value); setSelectedId(event.target.value); setPackageName(nextApp?.packageName ?? ''); setPackageReason('') }} className={fieldClass}>{apps.map((app) => <option value={app.id} key={app.id}>{app.name} · {app.status === 'draft' ? 'Taslak' : app.status}</option>)}</select></label>
-            {selected && <div className="rounded-xl bg-[#f5f8fc] p-4"><p className="font-bold">{selected.name}</p><p className="mt-1 text-sm leading-6 text-[#718096]">{selected.description}</p><p className="mt-2 text-xs font-semibold text-[#536178]">Aşama: {selected.status === 'published' ? 'Yayımlandı' : selected.reviewStage === 'preprocessing_failed' ? 'Ön işlem başarısız' : selected.status === 'rejected' ? 'Reddedildi' : selected.status === 'pending_review' || selected.reviewStage === 'certification' ? 'Yönetici sertifikasyonu' : 'Taslak'}</p>{selected.reviewReason && <p role="status" className="mt-2 rounded-lg bg-rose-50 p-3 text-xs leading-5 text-rose-800"><strong>İşlem gerekçesi:</strong> {selected.reviewReason}</p>}<p className="mt-2 text-xs text-[#718096]">Paket biçimi: {selected.packageFormatVerified ? `${selected.packageFormat} başlığı doğrulandı` : 'Başvuruda yeniden doğrulanacak'} · {selected.packageSignatureVerified ? 'Ed25519 imzası doğrulandı' : 'İmzalı paket yeniden yüklenmeli'}</p><p className="mt-1 text-xs text-[#718096]">Güvenlik analizi: {selected.packageSecurityPassed ? 'geçti' : selected.packageSecurityReason ? `başarısız · ${selected.packageSecurityReason}` : 'başvuruda çalıştırılacak'} · BANPAN imzası: {selected.banpanSignatureVerified ? 'doğrulandı' : 'başvuruda oluşturulacak'} · Authenticode: {selected.authenticodeStatus === 'signed' ? 'imzalı' : selected.authenticodeStatus === 'failed' ? 'başarısız' : selected.authenticodeStatus === 'not_required' ? 'PWA için gerekmez' : selected.packageFormat === 'MSIX' || selected.packageFileType === 'MSIX' ? 'başvuruda imzalanacak' : '—'}</p>{!selected.packageSignatureVerified && <p role="status" className="mt-2 text-xs font-semibold text-amber-800">Bu taslak imzalı paket gereksinimini karşılamıyor. Uygulama bilgileri adımından geliştirici anahtarınla yeniden yükle.</p>}</div>}
+            {selected && <div className="rounded-xl bg-[#f5f8fc] p-4"><p className="font-bold">{selected.name}</p><p className="mt-1 text-sm leading-6 text-[#718096]">{selected.description}</p><p className="mt-2 text-xs font-semibold text-[#536178]">Aşama: {selected.status === 'published' ? 'Yayımlandı' : selected.reviewStage === 'preprocessing_failed' ? 'Ön işlem başarısız' : selected.status === 'rejected' ? 'Reddedildi' : selected.status === 'pending_review' || selected.reviewStage === 'certification' ? 'Yönetici sertifikasyonu' : selected.status === 'approved_waiting' ? 'Sertifikalandı · yayın bekliyor' : selected.status === 'scheduled' ? 'Sertifikalandı · zamanlandı' : 'Taslak'}</p>{selected.reviewReason && <p role="status" className="mt-2 rounded-lg bg-rose-50 p-3 text-xs leading-5 text-rose-800"><strong>İşlem gerekçesi:</strong> {selected.reviewReason}</p>}<p className="mt-2 text-xs text-[#718096]">Paket: {selected.packageFormatVerified ? 'ZIP biçimi doğrulandı' : 'Başvuruda yeniden doğrulanacak'} · {selected.packageSignatureVerified ? 'Ed25519 imzası doğrulandı' : 'İmzalı paket yeniden yüklenmeli'}</p><p className="mt-1 text-xs text-[#718096]">Güvenlik analizi: {selected.packageSecurityPassed ? 'geçti' : selected.packageSecurityReason ? `başarısız · ${selected.packageSecurityReason}` : 'başvuruda çalıştırılacak'} · BANPAN imzası: {selected.banpanSignatureVerified ? 'doğrulandı' : 'başvuruda oluşturulacak'} · BANPAN TXT Meta Verifier: {selected.packageSecurityPassed ? 'geçti' : 'başvuruda doğrulanacak'}</p>{!selected.packageSignatureVerified && <p role="status" className="mt-2 text-xs font-semibold text-amber-800">Bu taslak imzalı paket gereksinimini karşılamıyor. Uygulama bilgileri adımından geliştirici anahtarınla yeniden yükle.</p>}</div>}
             <label className="grid gap-2 text-sm font-semibold">Paket adı<input name="packageName" required minLength={2} maxLength={100} pattern="[A-Za-z0-9._-]{2,100}" value={packageName || selected?.packageName || ''} onChange={(event) => setPackageName(event.target.value)} className={fieldClass} placeholder="org.banpan.ornekuygulama" /></label>
             <label className="grid gap-2 text-sm font-semibold">Paketi neden yüklüyorsun?<textarea name="packageReason" required minLength={10} maxLength={1200} value={packageReason} onChange={(event) => setPackageReason(event.target.value)} className={areaClass} placeholder="Paketin amacını, bu sürümün ne getirdiğini ve dağıtım hedefini açıkla." /></label>
             <div className="grid gap-5 sm:grid-cols-2">
@@ -152,15 +166,20 @@ export function PublishWorkspace({ apps, initialAppId, verified, userId, allowSu
               <label className="grid gap-2 text-sm font-semibold sm:col-span-2">Telif ve yasal şartlar<input name="copyright" required className={fieldClass} placeholder="Telif hakkı ve lisans bilgileri" /></label>
               <label className="grid gap-2 text-sm font-semibold sm:col-span-2">Gizlilik ve kullanım şartları özeti<textarea name="privacy" required className={areaClass} placeholder="Kullanıcı verilerinin nasıl işlendiğini ve temel şartları açıkla." /></label>
               <label className="grid gap-2 text-sm font-semibold sm:col-span-2">Yasal kullanım koşulları<textarea name="legalTerms" required className={areaClass} placeholder="Uygulamanın yasal kullanım koşulları." /></label>
+              <label className="grid gap-2 text-sm font-semibold sm:col-span-2">Sertifikasyon ekran görüntüleri (2–8 adet)<input name="screenshotFiles" type="file" multiple required accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" className="h-auto w-full rounded-xl border border-[#dce3ed] bg-white px-3 py-3 text-sm" /><span className="text-xs font-normal leading-5 text-[#718096]">Yönetici, paketin doğruluğunu ve içeriğini bu görüntülerle inceler. PNG, JPG veya WebP · en fazla 8 MB.</span></label>
+              <fieldset className="grid gap-3 sm:col-span-2"><legend className="mb-2 text-sm font-semibold">Sertifikasyon sonrası yayın tercihi</legend>
+                {([['immediate', 'Onaylanır onaylanmaz doğrudan yayınla'], ['scheduled', 'Belirlediğim tarihte otomatik yayınla'], ['after_certification', 'Sertifikasyonu geçince ben yayınlayacağım']] as const).map(([value, label]) => <label key={value} className="flex items-center gap-3 rounded-xl border border-[#dce3ed] px-4 py-3 text-sm"><input type="radio" name="publishMode" value={value} checked={publishMode === value} onChange={() => setPublishMode(value)} className="size-4 accent-[#0067c0]" />{label}</label>)}
+                {publishMode === 'scheduled' && <label className="grid gap-2 text-sm font-semibold">Yayın tarihi ve saati<input name="scheduledPublishAt" type="datetime-local" required className={fieldClass} /></label>}
+              </fieldset>
             </div>
             {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
             {notice && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
-            <button disabled={pending || !verified || !apps.length || !allowSubmissions || !selected?.packageSignatureVerified} className="h-12 rounded-xl bg-[#0067c0] px-5 font-bold text-white transition hover:bg-[#1258bd] disabled:cursor-not-allowed disabled:opacity-50">{pending ? 'Gönderiliyor…' : 'İncelemeye gönder'} <Check className="ml-2 inline size-4" /></button>
+            <button disabled={pending || !verified || !apps.length || !allowSubmissions || !selected?.packageSignatureVerified || !hasAccessKey} className="h-12 rounded-xl bg-[#0067c0] px-5 font-bold text-white transition hover:bg-[#1258bd] disabled:cursor-not-allowed disabled:opacity-50">{pending ? 'Gönderiliyor…' : 'İncelemeye gönder'} <Check className="ml-2 inline size-4" /></button>
           </form>}
           {notice && step === 'add' && <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
         </div>
       </section>
-      <aside className="rounded-[1.75rem] bg-[#172033] p-6 text-white sm:p-7"><div className="flex size-12 items-center justify-center rounded-2xl bg-white/10 text-[#9fc4ff]"><ShieldCheck /></div><h2 className="mt-5 text-xl font-bold">Güvenli yayın süreci</h2><p className="mt-2 text-sm leading-6 text-white/65">Her başvuru, mağazamızda yayınlanmadan önce ekip tarafından incelenir.</p><ol className="mt-7 grid gap-5">{[['01', 'Bilgileri tamamla', 'Uygulama detaylarını ve paketini ekle.'], ['02', 'İncelemeye gönder', 'Güvenlik ve içerik bilgilerini paylaş.'], ['03', 'Durumu takip et', 'Uygulamalarım bölümünden güncellemeleri gör.']].map(([number, title, description]) => <li className="flex gap-3" key={number}><span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-bold text-[#9fc4ff]">{number}</span><span><b className="block text-sm">{title}</b><small className="mt-1 block leading-5 text-white/55">{description}</small></span></li>)}</ol><div className="mt-8 border-t border-white/10 pt-5 text-xs leading-5 text-white/55">Paketin SHA-256 özeti tarayıcıda hesaplanır; Ed25519 imzası sunucuda geliştirici açık anahtarıyla doğrulanır. Özel anahtar ve parola sunucuya gönderilmez.</div></aside>
+      <aside className="rounded-[1.75rem] bg-[#172033] p-6 text-white sm:p-7"><div className="flex size-12 items-center justify-center rounded-2xl bg-white/10 text-[#9fc4ff]"><ShieldCheck /></div><h2 className="mt-5 text-xl font-bold">Güvenli yayın süreci</h2><p className="mt-2 text-sm leading-6 text-white/65">Her başvuru, mağazamızda yayınlanmadan önce ekip tarafından incelenir.</p><ol className="mt-7 grid gap-5">{[['01', 'Otomatik kontrol', 'ZIP yapısı ve BANPAN TXT Meta Verifier otomatik doğrulanır.'], ['02', 'Yönetici sertifikasyonu', 'Paket ve ekran görüntüleri yönetici hesabında incelenir.'], ['03', 'Yayınlama', 'Doğrudan, zamanlanmış veya sertifikasyondan sonra sen yayınlarsın.']].map(([number, title, description]) => <li className="flex gap-3" key={number}><span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-bold text-[#9fc4ff]">{number}</span><span><b className="block text-sm">{title}</b><small className="mt-1 block leading-5 text-white/55">{description}</small></span></li>)}</ol><div className="mt-8 border-t border-white/10 pt-5 text-xs leading-5 text-white/55">Paketin SHA-256 özeti tarayıcıda hesaplanır; Ed25519 imzası sunucuda geliştirici açık anahtarıyla doğrulanır. Özel anahtar ve parola sunucuya gönderilmez.</div></aside>
     </div>
   </div>
 }

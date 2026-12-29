@@ -1,6 +1,6 @@
 'use server'
 
-import { createPublicKey } from 'node:crypto'
+import { createHash, createPublicKey, randomBytes } from 'node:crypto'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { developerProfiles, user, userContactDetails, userSettings } from '@/lib/db/schema'
@@ -115,4 +115,26 @@ export async function updateAccountProfile(input: { name: string }) {
   if (name.length < 2 || name.length > 80) throw new Error('Ad 2 ile 80 karakter arasında olmalı.')
   await db.update(user).set({ name, updatedAt: new Date() }).where(eq(user.id, userId))
   return { name }
+}
+
+export async function generateDeveloperAccessKey() {
+  const userId = await getUserId()
+  const [account] = await db.select({ name: user.name }).from(user).where(eq(user.id, userId)).limit(1)
+  const accessKey = `bpn_${randomBytes(24).toString('base64url')}`
+  const accessKeyHash = createHash('sha256').update(accessKey).digest('hex')
+  const now = new Date()
+  await db.insert(developerProfiles).values({ userId, displayName: account?.name || 'Geliştirici', accessKeyHash, accessKeyPrefix: accessKey.slice(0, 8), accessKeyActive: true, accessKeyCreatedAt: now, updatedAt: now })
+    .onConflictDoUpdate({ target: developerProfiles.userId, set: { accessKeyHash, accessKeyPrefix: accessKey.slice(0, 8), accessKeyActive: true, accessKeyCreatedAt: now, updatedAt: now } })
+  revalidatePath('/developer/settings')
+  revalidatePath('/publish')
+  return { ok: true as const, accessKey }
+}
+
+export async function setDeveloperAccessKeyActive(active: boolean) {
+  const userId = await getUserId()
+  const [profile] = await db.select({ hash: developerProfiles.accessKeyHash }).from(developerProfiles).where(eq(developerProfiles.userId, userId)).limit(1)
+  if (!profile?.hash) throw new Error('Önce bir erişim anahtarı oluştur.')
+  await db.update(developerProfiles).set({ accessKeyActive: active, updatedAt: new Date() }).where(eq(developerProfiles.userId, userId))
+  revalidatePath('/developer/settings')
+  revalidatePath('/publish')
 }

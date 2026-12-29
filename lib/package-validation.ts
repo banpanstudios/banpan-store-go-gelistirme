@@ -6,11 +6,11 @@ const packageHostSuffix = '.public.blob.vercel-storage.com'
 const maxHeaderBytes = 64 * 1024
 const maxArchiveIndexBytes = 2 * 1024 * 1024
 const maxPackageBytes = 250 * 1024 * 1024
-const requiredMarkerName = 'storego-verification.txt'
+const requiredMarkerNames = ['banpan-meta-verifier.txt', 'storego-verification.txt']
 const requiredMarkerValue = '175069'
 const maxMarkerCompressedBytes = 4096
 const maxMarkerContentBytes = 512
-const markerErrorMessage = 'Paket doğrulama dosyası eksik veya geçersiz. Kök dizine storego-verification.txt ekle ve içinde yalnızca 175069 değerini bulundur.'
+const markerErrorMessage = 'BANPAN TXT Meta Verifier eksik veya geçersiz. Paketin kök dizinine banpan-meta-verifier.txt ekle ve içinde yalnızca 175069 değerini bulundur.'
 
 type ArchiveEntry = {
   name: string
@@ -196,22 +196,14 @@ export async function verifyPackageArtifact(value: string, fileName: string) {
   }
   if (!isAllowedPackageUrl(url)) throw new Error('Paket adresi güvenli mağaza depolamasına ait değil.')
   const extension = fileName.toLowerCase().split('.').pop()
-  if (!extension || !['msix', 'zip'].includes(extension)) throw new Error('Yalnızca MSIX veya PWA ZIP paketleri kabul edilir.')
+  if (extension !== 'zip') throw new Error('Yalnızca mağaza ZIP paketleri (.zip) kabul edilir. APK, EXE ve MSIX yüklenemez.')
   const header = await readHeader(url)
   const isZipArchive = header[0] === 0x50 && header[1] === 0x4b && ((header[2] === 0x03 && header[3] === 0x04) || (header[2] === 0x05 && header[3] === 0x06) || (header[2] === 0x07 && header[3] === 0x08))
   if (!isZipArchive) throw new Error('Paket ZIP imzasını taşımıyor.')
   const { entries, directoryOffset } = await readArchiveEntries(url)
-  await verifyRequiredMarker(url, entries.get(requiredMarkerName), directoryOffset)
-  const entryNames = [...entries.keys()]
-  if (extension === 'msix') {
-    if (!entries.has('appxmanifest.xml') || !entries.has('appxblockmap.xml') || !entries.has('appxsignature.p7x')) throw new Error('MSIX paketi AppxManifest.xml, AppxBlockMap.xml ve AppxSignature.p7x içermeli.')
-    return { format: 'MSIX' as const, verified: true }
-  }
-  const hasIndex = entries.has('index.html') || entryNames.some((entry) => entry.endsWith('/index.html'))
-  const hasManifest = entries.has('manifest.webmanifest') || entries.has('manifest.json') || entryNames.some((entry) => entry.endsWith('/manifest.webmanifest') || entry.endsWith('/manifest.json'))
-  const hasServiceWorker = entryNames.some((entry) => /(^|\/)(sw|service-worker)\.js$/.test(entry))
-  if (!hasIndex || !hasManifest || !hasServiceWorker) throw new Error('PWA ZIP paketi index.html, web manifest ve service worker içermeli.')
-  return { format: 'PWA ZIP' as const, verified: true }
+  const markerEntry = requiredMarkerNames.map((name) => entries.get(name)).find(Boolean)
+  await verifyRequiredMarker(url, markerEntry, directoryOffset)
+  return { format: 'ZIP' as const, verified: true }
 }
 
 export async function calculatePackageSha256(value: string) {

@@ -12,7 +12,7 @@ const WEB_MANIFEST_MAX_BYTES = 256 * 1024
 
 export type SecurityCheck = { id: string; label: string; passed: boolean; detail: string }
 export type DetectedFileType = 'MSIX' | 'PWA ZIP' | 'ZIP' | 'PE EXE' | 'PE DLL' | 'unknown'
-export type DeclaredFormat = 'MSIX' | 'PWA ZIP' | 'EXE' | 'DLL' | 'unknown'
+export type DeclaredFormat = 'MSIX' | 'PWA ZIP' | 'ZIP' | 'EXE' | 'DLL' | 'unknown'
 
 export type PackageManifestInfo = {
   identityName?: string
@@ -220,7 +220,7 @@ function parseWebManifest(text: string): { error: string } | { value: { name?: s
 export function analyzePackageBytes({ fileName, bytes, expectedPublishers = [] }: AnalyzePackageInput): PackageForensicsReport {
   const buffer = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const extension = fileName.toLowerCase().split('.').pop() ?? ''
-  const declaredFormat: DeclaredFormat = extension === 'msix' ? 'MSIX' : extension === 'zip' ? 'PWA ZIP' : extension === 'exe' ? 'EXE' : extension === 'dll' ? 'DLL' : 'unknown'
+  const declaredFormat: DeclaredFormat = extension === 'msix' ? 'MSIX' : extension === 'zip' ? 'ZIP' : extension === 'exe' ? 'EXE' : extension === 'dll' ? 'DLL' : 'unknown'
   const sha256 = createHash('sha256').update(buffer).digest('hex')
   const checks: SecurityCheck[] = []
   const manifest: PackageManifestInfo = {}
@@ -271,113 +271,28 @@ export function analyzePackageBytes({ fileName, bytes, expectedPublishers = [] }
     return finish()
   }
 
-  const hasAppxManifest = entries.has('appxmanifest.xml')
-  const hasIndexHtml = entries.has('index.html') || [...entries.keys()].some((key) => key.endsWith('/index.html'))
-  const webManifestKey = ['manifest.webmanifest', 'manifest.json'].find((key) => entries.has(key)) ?? [...entries.keys()].find((key) => key.endsWith('/manifest.webmanifest') || key.endsWith('/manifest.json'))
-  const serviceWorkerKey = [...entries.keys()].find((key) => /(^|\/)(sw|service-worker)\.js$/.test(key))
-
-  // storego-verification.txt marker is required at archive root for every package.
-  const markerEntry = entries.get(VERIFICATION_MARKER_NAME)
+  const markerNames = ['banpan-meta-verifier.txt', VERIFICATION_MARKER_NAME]
+  const markerEntry = markerNames.map((name) => entries.get(name)).find(Boolean)
   if (!markerEntry) {
-    addCheck('verification-marker', 'storego-verification.txt doğrulaması', false, 'Paket kökünde storego-verification.txt bulunamadı.')
+    addCheck('verification-marker', 'BANPAN TXT Meta Verifier', false, 'Paket kökünde banpan-meta-verifier.txt bulunamadı.')
   } else {
     try {
       const markerBytes = readZipEntry(buffer, markerEntry, MARKER_MAX_BYTES)
       const markerValue = markerBytes.toString('utf8').trim()
       const markerValid = markerValue === VERIFICATION_MARKER_VALUE
       manifest.hasVerificationMarker = markerValid
-      addCheck('verification-marker', 'storego-verification.txt doğrulaması', markerValid, markerValid ? 'Kök dizindeki doğrulama dosyası beklenen değerle eşleşiyor.' : 'storego-verification.txt içeriği beklenen değerle eşleşmiyor.')
+      addCheck('verification-marker', 'BANPAN TXT Meta Verifier', markerValid, markerValid ? 'Kök dizindeki doğrulama dosyası beklenen değerle eşleşiyor.' : 'banpan-meta-verifier.txt içeriği beklenen değerle eşleşmiyor.')
     } catch (cause) {
       manifest.hasVerificationMarker = false
-      addCheck('verification-marker', 'storego-verification.txt doğrulaması', false, cause instanceof Error ? cause.message : 'Doğrulama dosyası okunamadı.')
+      addCheck('verification-marker', 'BANPAN TXT Meta Verifier', false, cause instanceof Error ? cause.message : 'Doğrulama dosyası okunamadı.')
     }
   }
 
-  const treatAsMsix = declaredFormat === 'MSIX' || (declaredFormat === 'unknown' && hasAppxManifest)
-  if (treatAsMsix) {
-    detectedFileType = hasAppxManifest ? 'MSIX' : 'ZIP'
-    const manifestEntry = entries.get('appxmanifest.xml')
-    let parsedManifest: { identityName: string; publisher: string; version?: string; architecture?: string; displayName?: string } | null = null
-    if (!manifestEntry) {
-      addCheck('msix-manifest', 'AppxManifest.xml analizi', false, 'MSIX paketi AppxManifest.xml içermiyor.')
-    } else {
-      try {
-        const xml = readZipEntry(buffer, manifestEntry, MANIFEST_MAX_BYTES).toString('utf8')
-        const parsed = parseAppxManifest(xml)
-        if ('error' in parsed) {
-          addCheck('msix-manifest', 'AppxManifest.xml analizi', false, parsed.error)
-        } else {
-          parsedManifest = parsed.value
-          manifest.identityName = parsed.value.identityName
-          manifest.publisher = parsed.value.publisher
-          manifest.version = parsed.value.version
-          manifest.architecture = parsed.value.architecture
-          manifest.displayName = parsed.value.displayName
-          addCheck('msix-manifest', 'AppxManifest.xml analizi', true, `Kimlik: ${parsed.value.identityName}${parsed.value.version ? ` · sürüm ${parsed.value.version}` : ''}${parsed.value.architecture ? ` · ${parsed.value.architecture}` : ''}`)
-        }
-      } catch (cause) {
-        addCheck('msix-manifest', 'AppxManifest.xml analizi', false, cause instanceof Error ? cause.message : 'Manifest dosyası okunamadı.')
-      }
-    }
-
-    const blockMapEntry = entries.get('appxblockmap.xml')
-    if (!blockMapEntry) {
-      addCheck('msix-blockmap', 'AppxBlockMap.xml doğrulaması', false, 'MSIX paketi AppxBlockMap.xml içermiyor.')
-    } else {
-      try {
-        const blockMapText = readZipEntry(buffer, blockMapEntry, BLOCKMAP_MAX_BYTES).toString('utf8').replace(/^\uFEFF/, '')
-        const valid = /<BlockMap\b/i.test(blockMapText)
-        addCheck('msix-blockmap', 'AppxBlockMap.xml doğrulaması', valid, valid ? 'Blok haritası geçerli olarak ayrıştırıldı.' : 'AppxBlockMap.xml BlockMap kökü içermiyor.')
-      } catch (cause) {
-        addCheck('msix-blockmap', 'AppxBlockMap.xml doğrulaması', false, cause instanceof Error ? cause.message : 'Blok haritası okunamadı.')
-      }
-    }
-
-    manifest.existingSignature = entries.has('appxsignature.p7x')
-
-    const exe = [...entries.values()].map((entry) => entry.name).filter((name) => /\.exe$/i.test(name))
-    const dll = [...entries.values()].map((entry) => entry.name).filter((name) => /\.dll$/i.test(name))
-    manifest.executables = { exe, dll }
-    addCheck('executable-scan', 'EXE / DLL dosya taraması', true, `${exe.length} EXE ve ${dll.length} DLL girdisi taranıp kaydedildi.`)
-
-    if (parsedManifest) {
-      const expected = expectedPublishers.filter((value) => value.trim().length > 0)
-      if (expected.length === 0) {
-        addCheck('msix-publisher', 'MSIX Publisher doğrulaması', true, `Manifest Publisher: ${parsedManifest.publisher}`)
-      } else if (publisherMatches(parsedManifest.publisher, expected)) {
-        addCheck('msix-publisher', 'MSIX Publisher doğrulaması', true, `Manifest Publisher beklenen yayıncı kimliğiyle eşleşiyor.`)
-      } else {
-        addCheck('msix-publisher', 'MSIX Publisher doğrulaması', false, `Manifest Publisher "${parsedManifest.publisher}" beklenen yayıncıyla eşleşmiyor. Paket doğru yayıncı bilgisiyle yeniden oluşturulup imzalanmalıdır.`)
-      }
-    } else {
-      addCheck('msix-publisher', 'MSIX Publisher doğrulaması', false, 'Publisher doğrulaması için AppxManifest.xml Identity bilgisi gerekli.')
-    }
-  } else if (declaredFormat === 'PWA ZIP' || hasIndexHtml) {
-    const looksPwa = hasIndexHtml && Boolean(webManifestKey) && Boolean(serviceWorkerKey)
-    detectedFileType = looksPwa ? 'PWA ZIP' : 'ZIP'
-    addCheck('pwa-index', 'PWA index.html kontrolü', hasIndexHtml, hasIndexHtml ? 'Giriş HTML dosyası bulundu.' : 'PWA ZIP paketi index.html içermiyor.')
-
-    if (!webManifestKey) {
-      addCheck('pwa-manifest', 'Web manifest kontrolü', false, 'manifest.webmanifest veya manifest.json bulunamadı.')
-    } else {
-      try {
-        const manifestText = readZipEntry(buffer, entries.get(webManifestKey) as ZipEntry, WEB_MANIFEST_MAX_BYTES).toString('utf8')
-        const parsed = parseWebManifest(manifestText)
-        if ('error' in parsed) {
-          addCheck('pwa-manifest', 'Web manifest kontrolü', false, parsed.error)
-        } else {
-          manifest.webManifest = parsed.value
-          addCheck('pwa-manifest', 'Web manifest kontrolü', true, `Manifest adı: ${parsed.value.name || parsed.value.shortName}`)
-        }
-      } catch (cause) {
-        addCheck('pwa-manifest', 'Web manifest kontrolü', false, cause instanceof Error ? cause.message : 'Web manifest okunamadı.')
-      }
-    }
-
-    addCheck('pwa-service-worker', 'Service worker kontrolü', Boolean(serviceWorkerKey), serviceWorkerKey ? 'Service worker dosyası bulundu.' : 'Service worker (sw.js veya service-worker.js) bulunamadı.')
-  } else {
-    detectedFileType = 'ZIP'
-  }
+  detectedFileType = 'ZIP'
+  const exe = [...entries.values()].map((entry) => entry.name).filter((name) => /\.exe$/i.test(name))
+  const dll = [...entries.values()].map((entry) => entry.name).filter((name) => /\.dll$/i.test(name))
+  manifest.executables = { exe, dll }
+  addCheck('executable-scan', 'EXE / DLL dosya taraması', true, `${exe.length} EXE ve ${dll.length} DLL girdisi taranıp kaydedildi.`)
 
   return finish()
 }

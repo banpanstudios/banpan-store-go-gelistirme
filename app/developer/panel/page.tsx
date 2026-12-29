@@ -22,7 +22,7 @@ export default async function DeveloperPanelPage() {
   const profile = profiles[0]
   const storeHomeHref = await getStoreHomeHref()
 
-  const statusLabel = (status: string) => (status === 'pending_review' ? 'İncelemede' : status === 'published' ? 'Yayında' : status === 'rejected' ? 'Reddedildi' : 'Taslak')
+  const statusLabel = (status: string) => (status === 'pending_review' ? 'İncelemede' : status === 'published' ? 'Yayında' : status === 'rejected' ? 'Reddedildi' : status === 'approved_waiting' ? 'Yayın bekliyor' : status === 'scheduled' ? 'Zamanlandı' : 'Taslak')
 
   return (
     <DeveloperShell email={session.user.email} storeHomeHref={storeHomeHref} title="Genel bakış" description="Uygulamalarını, yayın durumunu ve geliştirici profilini tek yerden yönet.">
