@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { apps, authenticodeJobs, developerKeyHistory, developerProfiles, digitalSignatures, packageSecurityAnalyses, signingCertificates, user } from '@/lib/db/schema'
 import { verifyDeveloperDigestSignature } from '@/lib/package-signing'
+import { createPrivatePackageReadUrl, getPackageBlob, readPackageBlob } from '@/lib/blob-packages'
 import { recordAudit } from './audit'
 import { buildBanpanPayload, loadCentralSigner, signBanpanPayload, verifyBanpanPayload, type BanpanSignaturePayload } from './banpan-signature'
 import { BANPAN_MSIX_PUBLISHER, developerKeyFingerprint, isDeveloperAuthorized } from './developer-identity'
@@ -29,19 +30,12 @@ export class SecurityWorkflowError extends Error {
   }
 }
 
-const packageHostSuffix = '.public.blob.vercel-storage.com'
-
 async function downloadPackageBytes(packageUrl: string) {
-  let url: URL
-  try {
-    url = new URL(packageUrl)
-  } catch {
-    throw new SecurityWorkflowError('INVALID_PACKAGE_URL', 'Paket adresi geçersiz.')
-  }
-  if (url.protocol !== 'https:' || url.port || url.username || url.password || url.search || url.hash || !url.hostname.endsWith(packageHostSuffix) || !url.pathname.startsWith('/packages/')) {
+  const blob = getPackageBlob(packageUrl)
+  if (!blob || !blob.pathname.startsWith('packages/')) {
     throw new SecurityWorkflowError('INVALID_PACKAGE_URL', 'Paket adresi güvenli mağaza depolamasına ait değil.')
   }
-  const response = await fetch(url, { cache: 'no-store', redirect: 'error' })
+  const response = await readPackageBlob(packageUrl)
   if (!response.ok || !response.body) throw new SecurityWorkflowError('PACKAGE_UNREACHABLE', 'Paket dosyası mağaza depolamasından indirilemedi.')
   const contentLength = Number(response.headers.get('content-length') ?? 0)
   if (contentLength > MAX_PACKAGE_BYTES) {
@@ -152,7 +146,7 @@ export async function signWithAuthenticode(input: {
   try {
     const result = await signWindowsArtifact({
       jobId,
-      sourceUrl: input.packageUrl,
+      sourceUrl: await createPrivatePackageReadUrl(input.packageUrl),
       fileName: input.fileName,
       fileType: input.fileType,
       publisher: input.publisher,

@@ -1,7 +1,6 @@
 import 'server-only'
 import { createHash, createPublicKey, timingSafeEqual, verify } from 'node:crypto'
-
-const packageHostSuffix = '.public.blob.vercel-storage.com'
+import { getPackageBlob, readPackageBlob } from '@/lib/blob-packages'
 const maximumPackageSize = 250 * 1024 * 1024
 
 type SignatureInput = {
@@ -38,14 +37,15 @@ export async function verifyDeveloperPackageSignature({ packageUrl, expectedSha2
     throw new Error('İmzalı paket adresi geçersiz.')
   }
 
-  if (url.protocol !== 'https:' || url.port || url.username || url.password || url.search || url.hash || !url.hostname.endsWith(packageHostSuffix) || !url.pathname.includes('/packages/')) {
+  const blob = getPackageBlob(url.toString())
+  if (!blob || !blob.pathname.startsWith('packages/')) {
     throw new Error('İmzalı paket güvenli mağaza depolamasında değil.')
   }
   if (!/^[a-f0-9]{64}$/i.test(expectedSha256) || !/^[A-Za-z0-9_-]{86}$/.test(signature) || publicKeyPem.length > 2048) {
     throw new Error('Paket özeti, imza veya geliştirici anahtarı biçimi geçersiz.')
   }
 
-  const response = await fetch(url, { cache: 'no-store', redirect: 'error' })
+  const response = await readPackageBlob(blob.url.toString())
   if (!response.ok || !response.body) throw new Error('İmzalı paket indirilemedi.')
   const contentLength = Number(response.headers.get('content-length') ?? 0)
   if (contentLength > maximumPackageSize) {

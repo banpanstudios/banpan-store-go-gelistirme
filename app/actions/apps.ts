@@ -7,7 +7,7 @@ import { headers } from 'next/headers'
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { del } from '@vercel/blob'
+import { deletePackageBlob, isPrivatePackageBlob, preparePrivatePackage, preparePublicPackage } from '@/lib/blob-packages'
 import { isAccountRestricted } from '@/lib/account-access'
 import { randomInt } from 'node:crypto'
 import { runPublishSecurityWorkflow } from '@/lib/security/workflow'
@@ -52,8 +52,8 @@ export async function createApp(formData: FormData) {
   } catch {
     throw new Error('Önce uygulama paketini yükle.')
   }
-  if (parsedPackageUrl.protocol !== 'https:' || parsedPackageUrl.search || parsedPackageUrl.hash || !parsedPackageUrl.hostname.endsWith('.public.blob.vercel-storage.com') || !parsedPackageUrl.pathname.startsWith(`/packages/${ownerId}/`) || !/\.zip$/i.test(parsedPackageUrl.pathname)) {
-    throw new Error('Yalnızca hesabınıza yüklenmiş mağaza ZIP paketleri kabul edilir. APK ve MSIX desteklenmez.')
+  if (!isPrivatePackageBlob(parsedPackageUrl.toString(), `/packages/${ownerId}/`) || !/\.zip$/i.test(parsedPackageUrl.pathname)) {
+    throw new Error('Yalnızca private depoya hesabınızdan yüklenen mağaza ZIP paketleri kabul edilir. APK ve MSIX desteklenmez.')
   }
   const [verifiedPackage] = await db.select().from(packageUploadVerifications).where(and(eq(packageUploadVerifications.packageUrl, packageUrl), eq(packageUploadVerifications.userId, ownerId))).limit(1)
   if (!verifiedPackage?.formatVerified || !verifiedPackage.signatureVerified) return { ok: false as const, error: 'Paket yüklemesi tamamlanmadan önce geliştirici imzası doğrulanmadı. Anahtarı kontrol edip yeniden yükle.' }
@@ -73,16 +73,30 @@ export async function deleteApp(appId: string) {
   const ownerId = await userId()
   const owned = await db.select({ packageUrl: apps.packageUrl }).from(apps).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
   if (owned.length === 0) throw new Error('Bu uygulamayı silme yetkiniz yok.')
+  if (owned[0].packageUrl) await deletePackageBlob(owned[0].packageUrl)
   await db.delete(publishRequests).where(and(eq(publishRequests.appId, appId), eq(publishRequests.userId, ownerId)))
   await db.delete(apps).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
-  if (owned[0].packageUrl) await del(owned[0].packageUrl)
   revalidatePath('/')
 }
 
 export async function unpublishApp(appId: string) {
   const ownerId = await userId()
-  const result = await db.update(apps).set({ status: 'draft', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId), eq(apps.status, 'published'))).returning({ id: apps.id })
-  if (result.length === 0) throw new Error('Yalnızca yayındaki kendi uygulamanı yayından kaldırabilirsin.')
+  const [owned] = await db.select({ packageUrl: apps.packageUrl }).from(apps).where(and(eq(apps.id, appId), eq(apps.userId, ownerId), eq(apps.status, 'published'))).limit(1)
+  if (!owned) throw new Error('Yalnızca yayındaki kendi uygulamanı yayından kaldırabilirsin.')
+  const privatePackage = owned.packageUrl ? await preparePrivatePackage(owned.packageUrl) : null
+  const result = await db.update(apps).set({ status: 'draft', packageUrl: privatePackage?.url ?? owned.packageUrl, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId), eq(apps.status, 'published'))).returning({ id: apps.id })
+  if (result.length === 0) {
+    if (privatePackage?.publicSource) await deletePackageBlob(privatePackage.url)
+    throw new Error('Uygulama durumu değişti; yeniden deneyin.')
+  }
+  if (privatePackage?.publicSource) {
+    try {
+      await deletePackageBlob(privatePackage.publicSource)
+    } catch {
+      await db.update(apps).set({ status: 'published', packageUrl: owned.packageUrl, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId), eq(apps.status, 'draft')))
+      throw new Error('Public paket kaldırılmadı; uygulama yayında tutuldu. Lütfen yeniden deneyin.')
+    }
+  }
   await db.update(publishRequests).set({ status: 'withdrawn' }).where(and(eq(publishRequests.appId, appId), eq(publishRequests.userId, ownerId)))
   revalidatePath('/')
   revalidatePath('/publish')
@@ -186,16 +200,41 @@ export async function submitPublishRequest(formData: FormData) {
     regions: String(formData.get('regions') || 'Tüm ülkeler'),
     previewUrl: validatePreviewUrl(String(formData.get('previewUrl') || '')),
   }
-  await db.insert(publishRequests).values({ id: crypto.randomUUID(), appId, userId: ownerId, answers })
-  await db.update(apps).set({ status: 'pending_review', reviewStage: 'certification', reviewReason: null, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId)))
+  const privatePackage = owned[0].packageUrl ? await preparePrivatePackage(owned[0].packageUrl) : null
+  try {
+    await db.transaction(async (tx) => {
+      await tx.insert(publishRequests).values({ id: crypto.randomUUID(), appId, userId: ownerId, answers })
+      const submitted = await tx.update(apps).set({ status: 'pending_review', packageUrl: privatePackage?.url ?? owned[0].packageUrl, reviewStage: 'certification', reviewReason: null, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId), eq(apps.status, owned[0].status))).returning({ id: apps.id })
+      if (submitted.length === 0) throw new Error('Uygulama durumu değişti; yeniden deneyin.')
+    })
+  } catch (cause) {
+    if (privatePackage?.publicSource) await deletePackageBlob(privatePackage.url).catch(() => undefined)
+    throw cause
+  }
+  if (privatePackage?.publicSource) {
+    try {
+      await deletePackageBlob(privatePackage.publicSource)
+    } catch {
+      await db.update(apps).set({ status: owned[0].status, packageUrl: owned[0].packageUrl, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId), eq(apps.status, 'pending_review')))
+      await db.update(publishRequests).set({ status: 'withdrawn' }).where(and(eq(publishRequests.appId, appId), eq(publishRequests.userId, ownerId), eq(publishRequests.status, 'pending')))
+      throw new Error('Public paket kaldırılamadı; başvuru gönderilmedi.')
+    }
+  }
   revalidatePath('/')
   return { ok: true as const, submissionId }
 }
 
 export async function publishApprovedApp(appId: string) {
   const ownerId = await userId()
-  const result = await db.update(apps).set({ status: 'published', reviewStage: 'published', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId), eq(apps.status, 'approved_waiting'))).returning({ id: apps.id })
-  if (result.length === 0) throw new Error('Yalnızca sertifikasyonu geçmiş uygulamalar yayınlanabilir.')
+  const [owned] = await db.select({ packageUrl: apps.packageUrl }).from(apps).where(and(eq(apps.id, appId), eq(apps.userId, ownerId), eq(apps.status, 'approved_waiting'))).limit(1)
+  if (!owned) throw new Error('Yalnızca sertifikasyonu geçmiş uygulamalar yayınlanabilir.')
+  const publicPackage = owned.packageUrl ? await preparePublicPackage(owned.packageUrl) : null
+  const result = await db.update(apps).set({ status: 'published', packageUrl: publicPackage?.url ?? owned.packageUrl, reviewStage: 'published', updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.userId, ownerId), eq(apps.status, 'approved_waiting'))).returning({ id: apps.id })
+  if (result.length === 0) {
+    if (publicPackage?.privateSource) await deletePackageBlob(publicPackage.url)
+    throw new Error('Uygulama durumu değişti; yeniden deneyin.')
+  }
+  if (publicPackage?.privateSource) await deletePackageBlob(publicPackage.privateSource).catch(() => undefined)
   revalidatePath('/')
   revalidatePath('/developer/apps')
   revalidatePath('/developer/panel')

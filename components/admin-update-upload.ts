@@ -1,4 +1,4 @@
-import { upload } from '@vercel/blob/client'
+import { uploadPresigned } from '@vercel/blob/client'
 
 export type StoreUpdateMetadata = { version: string; title: string; releaseNotes: string }
 
@@ -6,8 +6,8 @@ export function uploadStoreUpdatePackage(file: File, metadata: StoreUpdateMetada
   const safeFilename = file.name.replace(/[^a-zA-Z0-9._-]/g, '-')
   const pathname = `store-updates/${crypto.randomUUID()}-${safeFilename}`
 
-  return upload(pathname, file, {
-    access: 'public',
+  return uploadPresigned(pathname, file, {
+    access: 'private',
     handleUploadUrl: '/api/admin/updates/upload',
     contentType: file.type || 'application/octet-stream',
     clientPayload: JSON.stringify({ ...metadata, packageFileName: file.name }),

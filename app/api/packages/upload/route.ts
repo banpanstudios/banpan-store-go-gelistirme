@@ -1,4 +1,5 @@
-import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
+import { handleUploadPresigned, type HandleUploadPresignedBody } from '@vercel/blob/client'
+import { createPrivatePackageUploadToken, deletePackageBlob, isPrivatePackageBlob } from '@/lib/blob-packages'
 import { auth } from '@/lib/auth'
 import { headers } from 'next/headers'
 import { NextResponse } from 'next/server'
@@ -37,12 +38,12 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as HandleUploadBody
+    const body = (await request.json()) as HandleUploadPresignedBody
     const ownerPrefix = `packages/${session.user.id}/`
-    const response = await handleUpload({
+    const response = await handleUploadPresigned({
       body,
       request,
-      onBeforeGenerateToken: async (pathname, clientPayload) => {
+      getSignedToken: async (pathname, clientPayload) => {
         if (!pathname.startsWith(ownerPrefix) || pathname.includes('..')) throw new Error('Paket yolu geçersiz.')
         if (clientPayload && clientPayload.length > 8000) throw new Error('Geliştirici imza bilgileri fazla uzun.')
         const storageFileName = pathname.slice(ownerPrefix.length)
@@ -68,22 +69,24 @@ export async function POST(request: Request) {
         if (!developer?.signingPublicKey) throw new Error('Geliştirici ayarlarından bir Ed25519 imza anahtarı oluştur.')
         verifyDeveloperDigestSignature({ expectedSha256: packageSha256, signature: packageSignature, publicKeyPem: developer.signingPublicKey })
 
-        return {
-          allowedContentTypes,
-          maximumSizeInBytes: maxPackageSize,
-          addRandomSuffix: false,
-          tokenPayload: JSON.stringify({ userId: session.user.id, packageName, packageFileName, packageSha256, packageSignature, signingPublicKey: developer.signingPublicKey }),
-        }
+        const tokenPayload = JSON.stringify({ userId: session.user.id, packageName, packageFileName, packageSha256, packageSignature, signingPublicKey: developer.signingPublicKey })
+        const token = await createPrivatePackageUploadToken({ pathname, allowedContentTypes, maximumSizeInBytes: maxPackageSize })
+        return { token, urlOptions: { tokenPayload, allowedContentTypes, maximumSizeInBytes: maxPackageSize, addRandomSuffix: false } }
       },
       onUploadCompleted: async ({ blob, tokenPayload }) => {
         const payload = tokenPayload ? JSON.parse(tokenPayload) as { userId?: string; packageName?: string; packageFileName?: string; packageSha256?: string; packageSignature?: string; signingPublicKey?: string } : null
-        if (!payload?.userId || !payload.packageName || !payload.packageFileName || !payload.packageSha256 || !payload.packageSignature || !payload.signingPublicKey || !blob.pathname.startsWith(`packages/${payload.userId}/`)) {
+        if (!payload?.userId || !payload.packageName || !payload.packageFileName || !payload.packageSha256 || !payload.packageSignature || !payload.signingPublicKey || !blob.pathname.startsWith(`packages/${payload.userId}/`) || !isPrivatePackageBlob(blob.url, `/packages/${payload.userId}/`)) {
           throw new Error('Yükleme sahibi veya imza doğrulaması geçersiz.')
         }
         const storageFileName = blob.pathname.split('/').pop() ?? ''
-        const format = await verifyPackageArtifact(blob.url, storageFileName)
-        const signature = await verifyDeveloperPackageSignature({ packageUrl: blob.url, expectedSha256: payload.packageSha256, signature: payload.packageSignature, publicKeyPem: payload.signingPublicKey })
-        await db.insert(packageUploadVerifications).values({ packageUrl: blob.url, userId: payload.userId, packageName: payload.packageName, packageFileName: payload.packageFileName, packageFormat: format.format, formatVerified: format.verified, packageSha256: signature.sha256, packageSignature: payload.packageSignature, signingPublicKey: payload.signingPublicKey, signatureVerified: signature.verified })
+        try {
+          const format = await verifyPackageArtifact(blob.url, storageFileName)
+          const signature = await verifyDeveloperPackageSignature({ packageUrl: blob.url, expectedSha256: payload.packageSha256, signature: payload.packageSignature, publicKeyPem: payload.signingPublicKey })
+          await db.insert(packageUploadVerifications).values({ packageUrl: blob.url, userId: payload.userId, packageName: payload.packageName, packageFileName: payload.packageFileName, packageFormat: format.format, formatVerified: format.verified, packageSha256: signature.sha256, packageSignature: payload.packageSignature, signingPublicKey: payload.signingPublicKey, signatureVerified: signature.verified })
+        } catch (cause) {
+          try { await deletePackageBlob(blob.url) } catch {}
+          throw cause
+        }
       },
     })
 

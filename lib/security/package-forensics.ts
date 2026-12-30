@@ -288,7 +288,97 @@ export function analyzePackageBytes({ fileName, bytes, expectedPublishers = [] }
     }
   }
 
-  detectedFileType = 'ZIP'
+  if (declaredFormat === 'MSIX') {
+    detectedFileType = 'MSIX'
+    const appxManifestEntry = entries.get('appxmanifest.xml')
+    let appxManifest: ReturnType<typeof parseAppxManifest> | null = null
+    if (appxManifestEntry) {
+      try {
+        appxManifest = parseAppxManifest(readZipEntry(buffer, appxManifestEntry, MANIFEST_MAX_BYTES).toString('utf8'))
+      } catch (cause) {
+        appxManifest = { error: cause instanceof Error ? cause.message : 'AppxManifest.xml okunamadı.' }
+      }
+    }
+    if (appxManifest && 'value' in appxManifest) {
+      Object.assign(manifest, appxManifest.value)
+      addCheck('msix-manifest', 'MSIX AppxManifest', true, 'AppxManifest.xml içindeki Identity ve sürüm bilgileri doğrulandı.')
+    } else {
+      addCheck('msix-manifest', 'MSIX AppxManifest', false, appxManifest && 'error' in appxManifest ? appxManifest.error : 'AppxManifest.xml pakette bulunamadı.')
+    }
+
+    const blockMapEntry = entries.get('appxblockmap.xml')
+    let blockMapValid = false
+    if (blockMapEntry) {
+      try {
+        blockMapValid = /<BlockMap\b/i.test(readZipEntry(buffer, blockMapEntry, BLOCKMAP_MAX_BYTES).toString('utf8'))
+      } catch {
+        blockMapValid = false
+      }
+    }
+    addCheck('msix-blockmap', 'MSIX block map', blockMapValid, blockMapValid ? 'AppxBlockMap.xml bulundu ve okundu.' : 'AppxBlockMap.xml eksik veya geçersiz.')
+
+    const signatureEntry = entries.get('appxsignature.p7x')
+    let signaturePresent = false
+    if (signatureEntry) {
+      try {
+        signaturePresent = readZipEntry(buffer, signatureEntry, BLOCKMAP_MAX_BYTES).byteLength > 0
+      } catch {
+        signaturePresent = false
+      }
+    }
+    manifest.existingSignature = signaturePresent
+    addCheck('msix-signature', 'MSIX imza girdisi', signaturePresent, signaturePresent ? 'AppxSignature.p7x pakette mevcut.' : 'AppxSignature.p7x pakette bulunamadı veya okunamadı.')
+
+    const publisher = appxManifest && 'value' in appxManifest ? appxManifest.value.publisher : ''
+    const publisherValid = Boolean(publisher) && (expectedPublishers.length === 0 || publisherMatches(publisher, expectedPublishers))
+    addCheck('msix-publisher', 'MSIX yayıncı doğrulaması', publisherValid, publisherValid ? `MSIX yayıncısı ${publisher} izin verilen yayıncıyla eşleşiyor.` : `MSIX Publisher (yayıncı) ${publisher || 'belirtilmemiş'} izin verilen yayıncılarla eşleşmiyor.`)
+  } else {
+    detectedFileType = 'ZIP'
+    const pwaCandidate = entries.has('index.html') || entries.has('manifest.webmanifest') || entries.has('sw.js') || entries.has('service-worker.js')
+    if (pwaCandidate) {
+      detectedFileType = 'PWA ZIP'
+      const indexEntry = entries.get('index.html')
+      let indexValid = false
+      if (indexEntry) {
+        try {
+          indexValid = readZipEntry(buffer, indexEntry, WEB_MANIFEST_MAX_BYTES).toString('utf8').trim().length > 0
+        } catch {
+          indexValid = false
+        }
+      }
+      addCheck('pwa-index', 'PWA başlangıç sayfası', indexValid, indexValid ? 'index.html pakette mevcut ve okunabilir.' : 'PWA paketi için index.html eksik veya okunamıyor.')
+
+      const manifestEntry = entries.get('manifest.webmanifest')
+      let webManifestError = 'manifest.webmanifest pakette bulunamadı.'
+      let webManifestValid = false
+      if (manifestEntry) {
+        try {
+          const parsedManifest = parseWebManifest(readZipEntry(buffer, manifestEntry, WEB_MANIFEST_MAX_BYTES).toString('utf8'))
+          if ('value' in parsedManifest) {
+            manifest.webManifest = parsedManifest.value
+            webManifestValid = true
+          } else {
+            webManifestError = parsedManifest.error
+          }
+        } catch (cause) {
+          webManifestError = cause instanceof Error ? cause.message : 'Web manifest okunamadı.'
+        }
+      }
+      addCheck('pwa-manifest', 'Web app manifest', webManifestValid, webManifestValid ? 'Web manifest adı doğrulandı.' : webManifestError)
+
+      const workerEntry = entries.get('sw.js') ?? entries.get('service-worker.js')
+      let workerValid = false
+      if (workerEntry) {
+        try {
+          workerValid = readZipEntry(buffer, workerEntry, MANIFEST_MAX_BYTES).toString('utf8').trim().length > 0
+        } catch {
+          workerValid = false
+        }
+      }
+      addCheck('pwa-service-worker', 'Service worker', workerValid, workerValid ? 'Service worker pakette mevcut ve okunabilir.' : 'PWA paketi için sw.js veya service-worker.js eksik ya da okunamıyor.')
+    }
+  }
+
   const exe = [...entries.values()].map((entry) => entry.name).filter((name) => /\.exe$/i.test(name))
   const dll = [...entries.values()].map((entry) => entry.name).filter((name) => /\.dll$/i.test(name))
   manifest.executables = { exe, dll }

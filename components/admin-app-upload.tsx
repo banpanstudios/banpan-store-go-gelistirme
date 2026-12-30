@@ -1,7 +1,7 @@
 'use client'
 
 import { adminCreatePublishedApp } from '@/app/actions/admin'
-import { upload } from '@vercel/blob/client'
+import { uploadPresigned } from '@vercel/blob/client'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type FormEvent } from 'react'
 import { CheckCircle2, FileUp, PackagePlus, ShieldAlert } from 'lucide-react'
@@ -14,8 +14,8 @@ const areaClass = 'min-h-24 w-full rounded-xl border border-slate-200 bg-white p
 
 async function uploadAdminPackage(file: File, onProgress: (percentage: number) => void) {
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-')
-  return upload(`packages/admin/${crypto.randomUUID()}-${safeName}`, file, {
-    access: 'public',
+  return uploadPresigned(`packages/admin/${crypto.randomUUID()}-${safeName}`, file, {
+    access: 'private',
     handleUploadUrl: '/api/admin/apps/upload',
     contentType: file.type || 'application/octet-stream',
     multipart: file.size > 4.5 * 1024 * 1024,

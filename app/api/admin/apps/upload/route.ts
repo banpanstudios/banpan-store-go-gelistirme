@@ -1,4 +1,5 @@
-import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
+import { handleUploadPresigned, type HandleUploadPresignedBody } from '@vercel/blob/client'
+import { createPrivatePackageUploadToken } from '@/lib/blob-packages'
 import { requireAdmin } from '@/app/actions/admin'
 import { NextResponse } from 'next/server'
 
@@ -9,19 +10,16 @@ const allowedContentTypes = ['application/octet-stream', 'application/vnd.ms-app
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as HandleUploadBody
-    const response = await handleUpload({
+    const body = (await request.json()) as HandleUploadPresignedBody
+    const response = await handleUploadPresigned({
       body,
       request,
-      onBeforeGenerateToken: async (pathname) => {
+      getSignedToken: async (pathname) => {
         await requireAdmin()
         if (!/^packages\/admin\/[a-zA-Z0-9._-]+\.(msix|zip)$/i.test(pathname) || pathname.includes('..')) throw new Error('Yönetici uygulama paketi yolu geçersiz.')
-        return {
-          allowedContentTypes,
-          maximumSizeInBytes: maxPackageSize,
-          addRandomSuffix: false,
-          tokenPayload: JSON.stringify({ admin: true }),
-        }
+        const tokenPayload = JSON.stringify({ admin: true })
+        const token = await createPrivatePackageUploadToken({ pathname, allowedContentTypes, maximumSizeInBytes: maxPackageSize })
+        return { token, urlOptions: { tokenPayload, allowedContentTypes, maximumSizeInBytes: maxPackageSize, addRandomSuffix: false } }
       },
       onUploadCompleted: async () => {
         // Admin uploads skip developer signature and review stages by design.

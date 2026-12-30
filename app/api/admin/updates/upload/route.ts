@@ -1,5 +1,5 @@
-import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
-import { del } from '@vercel/blob'
+import { handleUploadPresigned, type HandleUploadPresignedBody } from '@vercel/blob/client'
+import { createPrivatePackageUploadToken, deletePackageBlob, isPrivatePackageBlob } from '@/lib/blob-packages'
 import { requireAdmin } from '@/app/actions/admin'
 import { verifyPackageArtifact } from '@/lib/package-validation'
 import { NextResponse } from 'next/server'
@@ -29,30 +29,28 @@ function readMetadata(value: string | null | undefined) {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as HandleUploadBody
-    const response = await handleUpload({
+    const body = (await request.json()) as HandleUploadPresignedBody
+    const response = await handleUploadPresigned({
       body,
       request,
-      onBeforeGenerateToken: async (pathname, clientPayload) => {
+      getSignedToken: async (pathname, clientPayload) => {
         await requireAdmin()
         if (!/^store-updates\/[a-zA-Z0-9._-]+\.(msix|zip)$/i.test(pathname) || pathname.includes('..')) throw new Error('Güncelleme paketi yolu geçersiz.')
         const metadata = readMetadata(clientPayload)
         const storageExtension = pathname.split('.').pop()?.toLowerCase()
         const packageExtension = metadata.packageFileName.split('.').pop()?.toLowerCase()
         if (storageExtension !== packageExtension) throw new Error('Paket adı ile dosya uzantısı eşleşmiyor.')
-        return {
-          allowedContentTypes,
-          maximumSizeInBytes: maxPackageSize,
-          addRandomSuffix: false,
-          tokenPayload: JSON.stringify(metadata),
-        }
+        const tokenPayload = JSON.stringify(metadata)
+        const token = await createPrivatePackageUploadToken({ pathname, allowedContentTypes, maximumSizeInBytes: maxPackageSize })
+        return { token, urlOptions: { tokenPayload, allowedContentTypes, maximumSizeInBytes: maxPackageSize, addRandomSuffix: false } }
       },
       onUploadCompleted: async ({ blob, tokenPayload }) => {
         const metadata = readMetadata(tokenPayload)
+        if (!isPrivatePackageBlob(blob.url, '/store-updates/')) throw new Error('Güncelleme private depoya yüklenmedi.')
         try {
           await verifyPackageArtifact(blob.url, metadata.packageFileName)
         } catch (cause) {
-          try { await del(blob.url) } catch {}
+          try { await deletePackageBlob(blob.url) } catch {}
           throw cause
         }
       },

@@ -1,8 +1,7 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
 import { inflateRawSync } from 'node:zlib'
-
-const packageHostSuffix = '.public.blob.vercel-storage.com'
+import { getPackageBlob, readPackageBlob } from '@/lib/blob-packages'
 const maxHeaderBytes = 64 * 1024
 const maxArchiveIndexBytes = 2 * 1024 * 1024
 const maxPackageBytes = 250 * 1024 * 1024
@@ -22,7 +21,7 @@ type ArchiveEntry = {
 }
 
 function isAllowedPackageUrl(url: URL) {
-  return url.protocol === 'https:' && !url.port && !url.username && !url.password && !url.search && !url.hash && url.hostname.endsWith(packageHostSuffix) && (url.pathname.startsWith('/packages/') || url.pathname.startsWith('/store-updates/'))
+  return getPackageBlob(url.toString()) !== null
 }
 
 async function readLimitedBody(response: Response, limit: number) {
@@ -55,7 +54,7 @@ async function readLimitedBody(response: Response, limit: number) {
 }
 
 async function readHeader(url: URL) {
-  const response = await fetch(url, { headers: { Range: `bytes=0-${maxHeaderBytes - 1}` }, redirect: 'error', cache: 'no-store' })
+  const response = await readPackageBlob(url.toString(), { Range: `bytes=0-${maxHeaderBytes - 1}` })
   if (!response.ok || !response.body) {
     await response.body?.cancel()
     throw new Error('Paket başlığı okunamadı. Dosyayı yeniden yükle.')
@@ -69,7 +68,7 @@ async function readRange(url: URL, start: number, length: number, maxLength: num
   }
   const end = start + length - 1
   if (!Number.isSafeInteger(end)) throw new Error('Paket içeriği için istenen aralık geçersiz.')
-  const response = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, redirect: 'error', cache: 'no-store' })
+  const response = await readPackageBlob(url.toString(), { Range: `bytes=${start}-${end}` })
   if (response.status !== 206 || !response.body) {
     await response.body?.cancel()
     throw new Error('Paket dosya aralığı güvenli biçimde okunamadı.')
@@ -85,7 +84,7 @@ async function readRange(url: URL, start: number, length: number, maxLength: num
 }
 
 async function readArchiveEntries(url: URL) {
-  const response = await fetch(url, { headers: { Range: `bytes=-${maxArchiveIndexBytes}` }, redirect: 'error', cache: 'no-store' })
+  const response = await readPackageBlob(url.toString(), { Range: `bytes=-${maxArchiveIndexBytes}` })
   if (response.status !== 206 || !response.body) {
     await response.body?.cancel()
     throw new Error('Paket arşiv dizini güvenli biçimde okunamadı.')
@@ -214,7 +213,7 @@ export async function calculatePackageSha256(value: string) {
     throw new Error('Paket adresi geçersiz.')
   }
   if (!isAllowedPackageUrl(url)) throw new Error('Paket adresi güvenli mağaza depolamasına ait değil.')
-  const response = await fetch(url, { redirect: 'error', cache: 'no-store' })
+  const response = await readPackageBlob(url.toString())
   if (!response.ok || !response.body) throw new Error('Paket içeriği indirilemedi.')
   const length = Number(response.headers.get('content-length') ?? 0)
   if (length > maxPackageBytes) {

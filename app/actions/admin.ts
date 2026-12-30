@@ -14,6 +14,7 @@ import { resolveExpectedPublishers, runPackageSecurityAnalysis, runPublishSecuri
 import { sendPushNotices } from '@/lib/web-push'
 import { adminCookieDomain, DEFAULT_ADMIN_PORTAL_URL, resolveAdminHandoffUrl } from '@/lib/admin-portal'
 import { normalizeStoreStyle, STORE_STYLE_IDS, type StoreStyleId } from '@/lib/store-style'
+import { deletePackageBlob, isPrivatePackageBlob, preparePublicPackage, preparePrivatePackage } from '@/lib/blob-packages'
 
 const COOKIE_NAME = 'storego-admin'
 const ADMIN_SESSION_VALUE = 'storego-admin-session-v2'
@@ -128,7 +129,7 @@ export async function verifyAppPackage(formData: FormData) {
 
 export async function approveApp(appId: string, formData: FormData) {
   await requireAdminPassword(formData)
-  const [pending] = await db.select({ id: apps.id, userId: apps.userId, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSecurityPassed: apps.packageSecurityPassed, packageFileType: apps.packageFileType, metaVerifierPassed: apps.metaVerifierPassed, screenshots: apps.screenshots, scheduledPublishAt: apps.scheduledPublishAt }).from(apps).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).limit(1)
+  const [pending] = await db.select({ id: apps.id, userId: apps.userId, packageUrl: apps.packageUrl, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSecurityPassed: apps.packageSecurityPassed, packageFileType: apps.packageFileType, metaVerifierPassed: apps.metaVerifierPassed, screenshots: apps.screenshots, scheduledPublishAt: apps.scheduledPublishAt }).from(apps).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).limit(1)
   if (!pending) throw new Error('Bu uygulama artık incelemede değil.')
   if (!pending.metaVerifierPassed) throw new Error('BANPAN TXT Meta Verifier doğrulaması geçmeden onaylanamaz.')
   if (pending.screenshots.length < 2) throw new Error('Sertifikasyon ekran görüntüleri eksik.')
@@ -141,7 +142,13 @@ export async function approveApp(appId: string, formData: FormData) {
   }
   const scheduled = publishMode === 'scheduled' && pending.scheduledPublishAt && pending.scheduledPublishAt.getTime() > Date.now()
   const nextStatus = publishMode === 'after_certification' ? 'approved_waiting' : scheduled ? 'scheduled' : 'published'
-  await db.update(apps).set({ status: nextStatus, reviewStage: nextStatus === 'published' ? 'published' : 'certified', reviewReason: null, updatedAt: new Date() }).where(eq(apps.id, appId))
+  const publicPackage = nextStatus === 'published' && pending.packageUrl ? await preparePublicPackage(pending.packageUrl) : null
+  const approved = await db.update(apps).set({ status: nextStatus, packageUrl: publicPackage?.url ?? pending.packageUrl, reviewStage: nextStatus === 'published' ? 'published' : 'certified', reviewReason: null, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).returning({ id: apps.id })
+  if (approved.length === 0) {
+    if (publicPackage?.privateSource) await deletePackageBlob(publicPackage.url)
+    throw new Error('Uygulama başka bir yönetici tarafından zaten işlendi.')
+  }
+  if (publicPackage?.privateSource) await deletePackageBlob(publicPackage.privateSource).catch(() => undefined)
   await db.update(publishRequests).set({ status: 'approved' }).where(eq(publishRequests.appId, appId))
   const notice = nextStatus === 'published' ? ['Uygulaman yayınlandı', 'Sertifikasyon tamamlandı ve uygulaman mağazada yayına alındı.'] : nextStatus === 'scheduled' ? ['Uygulaman sertifikalandı', `Sertifikasyon tamamlandı. Uygulaman ${pending.scheduledPublishAt?.toLocaleString('tr-TR')} tarihinde otomatik yayınlanacak.`] : ['Uygulaman sertifikalandı', 'Sertifikasyon tamamlandı. Hazır olduğunda Uygulamalarım sayfasından yayınlayabilirsin.']
   await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: pending.userId, senderId: 'storego-admin', kind: 'notice', title: notice[0], body: notice[1] })
@@ -172,9 +179,22 @@ export async function rejectApp(appId: string, formData: FormData) {
   await requireAdminPassword(formData)
   const reason = String(formData.get('reason') ?? '').trim()
   if (reason.length < 10 || reason.length > 1000) throw new Error('Ret gerekçesi 10–1000 karakter arasında olmalı.')
-  const [pending] = await db.select({ userId: apps.userId, name: apps.name }).from(apps).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).limit(1)
+  const [pending] = await db.select({ userId: apps.userId, name: apps.name, packageUrl: apps.packageUrl }).from(apps).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).limit(1)
   if (!pending) throw new Error('Bu uygulama artık incelemede değil.')
-  await db.update(apps).set({ status: 'rejected', reviewStage: 'rejected', reviewReason: reason, updatedAt: new Date() }).where(eq(apps.id, appId))
+  const privatePackage = pending.packageUrl ? await preparePrivatePackage(pending.packageUrl) : null
+  const rejected = await db.update(apps).set({ status: 'rejected', packageUrl: privatePackage?.url ?? pending.packageUrl, reviewStage: 'rejected', reviewReason: reason, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).returning({ id: apps.id })
+  if (rejected.length === 0) {
+    if (privatePackage?.publicSource) await deletePackageBlob(privatePackage.url)
+    throw new Error('Uygulama başka bir yönetici tarafından zaten işlendi.')
+  }
+  if (privatePackage?.publicSource) {
+    try {
+      await deletePackageBlob(privatePackage.publicSource)
+    } catch {
+      await db.update(apps).set({ status: 'pending_review', packageUrl: pending.packageUrl, reviewStage: 'certification', reviewReason: null, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.status, 'rejected')))
+      throw new Error('Public paket kaldırılamadı; başvuru incelemede tutuldu.')
+    }
+  }
   await db.update(publishRequests).set({ status: 'rejected' }).where(eq(publishRequests.appId, appId))
   await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: pending.userId, senderId: 'storego-admin', kind: 'notice', title: 'Yayın başvurusu reddedildi', body: `${pending.name} başvurusu: ${reason}` })
   revalidatePath('/')
@@ -186,7 +206,7 @@ export async function updateAppLifecycle(formData: FormData) {
   await requireAdminPassword(formData)
   const appId = String(formData.get('appId') ?? '')
   const action = String(formData.get('action') ?? '')
-  const [app] = await db.select({ id: apps.id, slug: apps.slug, name: apps.name, userId: apps.userId, status: apps.status, storeHiddenUntil: apps.storeHiddenUntil }).from(apps).where(eq(apps.id, appId)).limit(1)
+  const [app] = await db.select({ id: apps.id, slug: apps.slug, name: apps.name, userId: apps.userId, status: apps.status, packageUrl: apps.packageUrl, storeHiddenUntil: apps.storeHiddenUntil }).from(apps).where(eq(apps.id, appId)).limit(1)
   if (!app) throw new Error('Uygulama bulunamadı.')
 
   const now = new Date()
@@ -240,7 +260,23 @@ export async function updateAppLifecycle(formData: FormData) {
     throw new Error('Uygulama işlemi geçersiz.')
   }
 
-  await db.update(apps).set({ status, storeHiddenUntil, updatedAt: now }).where(eq(apps.id, appId))
+  const publicPackage = action === 'publish' && app.packageUrl ? await preparePublicPackage(app.packageUrl) : null
+  const privatePackage = ['suspend', 'remove', 'restore'].includes(action) && status !== 'published' && app.packageUrl ? await preparePrivatePackage(app.packageUrl) : null
+  const updatedPackage = await db.update(apps).set({ status, packageUrl: publicPackage?.url ?? privatePackage?.url ?? app.packageUrl, storeHiddenUntil, updatedAt: now }).where(and(eq(apps.id, appId), eq(apps.status, app.status))).returning({ id: apps.id })
+  if (updatedPackage.length === 0) {
+    if (publicPackage?.privateSource) await deletePackageBlob(publicPackage.url)
+    if (privatePackage?.publicSource) await deletePackageBlob(privatePackage.url)
+    throw new Error('Uygulama durumu değişti; yeniden deneyin.')
+  }
+  if (privatePackage?.publicSource) {
+    try {
+      await deletePackageBlob(privatePackage.publicSource)
+    } catch {
+      await db.update(apps).set({ status: app.status, packageUrl: app.packageUrl, updatedAt: new Date() }).where(and(eq(apps.id, appId), eq(apps.status, status)))
+      throw new Error('Public paket kaldırılamadı; uygulama önceki durumunda tutuldu.')
+    }
+  }
+  if (publicPackage?.privateSource) await deletePackageBlob(publicPackage.privateSource).catch(() => undefined)
   if (requestStatus) await db.update(publishRequests).set({ status: requestStatus }).where(eq(publishRequests.appId, appId))
   await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: app.userId, senderId: 'storego-admin', kind: 'notice', title: noticeTitle, body: noticeBody })
   revalidatePath('/')
@@ -456,7 +492,7 @@ export async function createStoreUpdate(formData: FormData) {
   } catch {
     throw new Error('Önce güncelleme paketini yükle.')
   }
-  if (url.protocol !== 'https:' || url.port || url.username || url.password || url.search || url.hash || !url.hostname.endsWith('.public.blob.vercel-storage.com') || !url.pathname.startsWith('/store-updates/')) throw new Error('Güncelleme paketi güvenli mağaza alanına ait değil.')
+  if (!isPrivatePackageBlob(url.toString(), '/store-updates/')) throw new Error('Güncelleme paketi private mağaza deposuna ait değil.')
   const [existing] = await db.select({ id: storeUpdates.id }).from(storeUpdates).where(eq(storeUpdates.version, version)).limit(1)
   if (existing) throw new Error('Bu sürüm numarası zaten kayıtlı.')
   const packageFormat = await verifyPackageArtifact(packageUrl, packageFileName)
@@ -473,8 +509,13 @@ export async function publishStoreUpdate(updateId: string, formData: FormData) {
   if (!update) throw new Error('Bu güncelleme sertifikasyon kuyruğunda değil.')
   const packageFormat = await verifyPackageArtifact(update.packageUrl, update.packageFileName)
   if (packageFormat.format !== update.packageFormat || await calculatePackageSha256(update.packageUrl) !== update.packageSha256) throw new Error('Paket ön işlem kaydından sonra değişmiş; yayın durduruldu.')
-  const published = await db.update(storeUpdates).set({ status: 'published', rejectionReason: null, publishedAt: new Date(), updatedAt: new Date() }).where(and(eq(storeUpdates.id, updateId), eq(storeUpdates.status, 'certification'))).returning({ id: storeUpdates.id })
-  if (published.length === 0) throw new Error('Güncelleme başka bir yönetici tarafından zaten işlendi.')
+  const publicPackage = await preparePublicPackage(update.packageUrl)
+  const published = await db.update(storeUpdates).set({ status: 'published', packageUrl: publicPackage.url, rejectionReason: null, publishedAt: new Date(), updatedAt: new Date() }).where(and(eq(storeUpdates.id, updateId), eq(storeUpdates.status, 'certification'))).returning({ id: storeUpdates.id })
+  if (published.length === 0) {
+    if (publicPackage.privateSource) await deletePackageBlob(publicPackage.url)
+    throw new Error('Güncelleme başka bir yönetici tarafından zaten işlendi.')
+  }
+  if (publicPackage.privateSource) await deletePackageBlob(publicPackage.privateSource).catch(() => undefined)
   revalidatePath('/admin')
   revalidatePath('/updates')
 }
@@ -483,8 +524,22 @@ export async function rejectStoreUpdate(updateId: string, formData: FormData) {
   await requireAdminPassword(formData)
   const reason = String(formData.get('reason') ?? '').trim()
   if (reason.length < 10 || reason.length > 1000) throw new Error('Ret gerekçesi 10–1000 karakter arasında olmalı.')
-  const rejected = await db.update(storeUpdates).set({ status: 'rejected', rejectionReason: reason, updatedAt: new Date() }).where(and(eq(storeUpdates.id, updateId), eq(storeUpdates.status, 'certification'))).returning({ id: storeUpdates.id })
-  if (rejected.length === 0) throw new Error('Güncelleme başka bir yönetici tarafından zaten işlendi.')
+  const [update] = await db.select({ packageUrl: storeUpdates.packageUrl }).from(storeUpdates).where(and(eq(storeUpdates.id, updateId), eq(storeUpdates.status, 'certification'))).limit(1)
+  if (!update) throw new Error('Güncelleme başka bir yönetici tarafından zaten işlendi.')
+  const privatePackage = await preparePrivatePackage(update.packageUrl)
+  const rejected = await db.update(storeUpdates).set({ status: 'rejected', packageUrl: privatePackage.url, rejectionReason: reason, updatedAt: new Date() }).where(and(eq(storeUpdates.id, updateId), eq(storeUpdates.status, 'certification'))).returning({ id: storeUpdates.id })
+  if (rejected.length === 0) {
+    if (privatePackage.publicSource) await deletePackageBlob(privatePackage.url)
+    throw new Error('Güncelleme başka bir yönetici tarafından zaten işlendi.')
+  }
+  if (privatePackage.publicSource) {
+    try {
+      await deletePackageBlob(privatePackage.publicSource)
+    } catch {
+      await db.update(storeUpdates).set({ status: 'certification', packageUrl: update.packageUrl, rejectionReason: null, updatedAt: new Date() }).where(and(eq(storeUpdates.id, updateId), eq(storeUpdates.status, 'rejected')))
+      throw new Error('Public paket kaldırılamadı; güncelleme incelemede tutuldu.')
+    }
+  }
   revalidatePath('/admin')
 }
 
@@ -547,8 +602,8 @@ export async function adminCreatePublishedApp(formData: FormData) {
     let parsed: URL
     try { parsed = new URL(packageInput) } catch { throw new Error('Yönetici paketi adresi geçersiz.') }
     const extension = parsed.pathname.match(/\.(msix|zip)$/i)?.[1]?.toLowerCase()
-    if (parsed.protocol !== 'https:' || parsed.port || parsed.username || parsed.password || parsed.search || parsed.hash || !parsed.hostname.endsWith('.public.blob.vercel-storage.com') || !parsed.pathname.startsWith('/packages/admin/') || !extension) {
-      throw new Error('Yönetici paketi güvenli mağaza alanına yüklenmiş MSIX veya ZIP dosyası olmalı.')
+    if (!isPrivatePackageBlob(parsed.href, '/packages/admin/') || !extension) {
+      throw new Error('Yönetici paketi private mağaza deposuna yüklenmiş MSIX veya ZIP dosyası olmalı.')
     }
     packageUrl = parsed.href
     packageFileName = decodeURIComponent(parsed.pathname.split('/').pop() ?? '')
@@ -601,7 +656,15 @@ export async function adminCreatePublishedApp(formData: FormData) {
       throw new Error(`Uygulama güvenlik akışını geçemediği için yayınlanamadı: ${message}`)
     }
   }
-  await db.update(apps).set({ status: 'published', reviewStage: 'published', reviewReason: null, updatedAt: new Date() }).where(eq(apps.id, id))
+  const publicPackage = packageUrl ? await preparePublicPackage(packageUrl) : null
+  try {
+    const published = await db.update(apps).set({ status: 'published', packageUrl: publicPackage?.url ?? packageUrl, reviewStage: 'published', reviewReason: null, updatedAt: new Date() }).where(and(eq(apps.id, id), eq(apps.status, 'draft'))).returning({ id: apps.id })
+    if (published.length === 0) throw new Error('Uygulama durumu değişti; yeniden deneyin.')
+  } catch (cause) {
+    if (publicPackage?.privateSource) await deletePackageBlob(publicPackage.url).catch(() => undefined)
+    throw cause
+  }
+  if (publicPackage?.privateSource) await deletePackageBlob(publicPackage.privateSource).catch(() => undefined)
   revalidatePath('/')
   revalidatePath('/apps')
   revalidatePath('/games')
