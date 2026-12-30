@@ -57,8 +57,8 @@ export function AuthForm({ mode, redirectTo = '/', tone = 'light' }: { mode: 'si
 
     try {
       const result = mode === 'sign-in'
-        ? await authClient.signIn.email({ email, password })
-        : await authClient.signUp.email({ email, password, name })
+        ? await authClient.signIn.email({ email, password, callbackURL: redirectTo })
+        : await authClient.signUp.email({ email, password, name, callbackURL: redirectTo })
 
       if (result.error) {
         setError(mode === 'sign-in'
@@ -84,7 +84,7 @@ export function AuthForm({ mode, redirectTo = '/', tone = 'light' }: { mode: 'si
       if (mode === 'sign-in' && result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect) {
         router.push(`/two-factor?next=${encodeURIComponent(redirectTo)}`)
       } else {
-        router.push(`/two-factor/setup?next=${encodeURIComponent(mode === 'sign-up' ? '/' : redirectTo)}`)
+        router.push(`/two-factor/setup?next=${encodeURIComponent(redirectTo)}`)
         router.refresh()
       }
     } catch {
