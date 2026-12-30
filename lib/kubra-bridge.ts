@@ -1,18 +1,19 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 export type StoreGoLinkState = {
-  purpose: 'storego-link'
-  kubraUserId: string
+  purpose: 'storego-link' | 'storego-sso'
+  kubraUserId?: string
   nonce: string
   callbackUrl: string
   expiresAt: number
 }
 
 export type StoreGoIdentityTicket = {
-  purpose: 'storego-identity'
-  kubraUserId: string
+  purpose: 'storego-identity' | 'storego-sso'
+  kubraUserId?: string
   storeGoUserId: string
   storeGoEmail: string
+  storeGoName?: string
   emailVerified: true
   stateNonce: string
   ticketId: string
