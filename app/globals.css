@@ -675,8 +675,8 @@
 .lisa-replay-button { display: inline-flex; align-items: center; gap: .35rem; margin-top: .35rem; padding: .25rem .4rem; color: #8ce1ff; font-size: .72rem; font-weight: 700; }
 .lisa-replay-button svg { width: .85rem; height: .85rem; }
 .lisa-typing { display: flex; align-items: center; gap: .6rem; margin: 0; color: #a1a1aa; font-size: .8rem; }
-.lisa-typing-dots { display: flex; gap: .2rem; }
-.lisa-typing-dots i { width: .28rem; height: .28rem; }
+.lisa-typing-ring { width: .8rem; height: .8rem; flex: none; border: 2px solid rgb(88 200 244 / .25); border-top-color: #58c8f4; border-radius: 50%; animation: lisa-typing-spin .8s linear infinite; }
+@keyframes lisa-typing-spin { to { transform: rotate(360deg); } }
 .lisa-error { border: 1px solid rgb(251 113 133 / .28); border-radius: .8rem; background: rgb(136 19 55 / .15); padding: .8rem; color: #fecdd3; font-size: .8rem; }
 .lisa-composer { display: flex; flex: none; align-items: flex-end; gap: .65rem; border: 1px solid #34353d; border-radius: 1.1rem; background: #111217; padding: .55rem; }
 .lisa-composer textarea { width: 100%; min-height: 3.1rem; max-height: 8rem; resize: vertical; border: 0; background: transparent; padding: .6rem .7rem; color: #fff; font: inherit; font-size: .9rem; line-height: 1.5; outline: none; }
@@ -719,7 +719,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .store-launch-screen { animation: none; }
-  .store-launch-dots i, .lisa-typing-dots i { animation: none !important; }
+  .store-launch-dots i { animation: none !important; }
+  .lisa-typing-ring { animation: none !important; }
   .lisa-fullscreen { animation: none !important; }
   .login-portrait, .login-car-card, .thinking-dot, .developer-title-sweep::after, .lisa-user-portrait { animation: none !important; }
   .store-quick-links a { transition: none; }

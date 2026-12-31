@@ -228,7 +228,7 @@ export function StoreAssistant({ onApplyTheme, onRefresh }: { onApplyTheme?: (th
                 </div>
               </article>
             })}
-            {isSending && <p role="status" className="lisa-typing"><span className="lisa-typing-dots" aria-hidden="true"><i /><i /><i /></span> Lisa yanıtını hazırlıyor…</p>}
+            {isSending && <p role="status" className="lisa-typing"><span className="lisa-typing-ring" aria-hidden="true" /> Lisa yanıtını hazırlıyor…</p>}
             {error && <p role="alert" className="lisa-error">Şu an yanıt veremiyorum. Biraz sonra yeniden deneyebilir ya da mağaza yardım sayfasına bakabilirsin.</p>}
           </div>
 
