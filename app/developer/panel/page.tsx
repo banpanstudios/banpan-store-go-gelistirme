@@ -70,7 +70,7 @@ export default async function DeveloperPanelPage() {
       <section id="analizler" className="dev-card">
         <h2>Geliştirici araçların</h2>
         <p className="dev-sub">Uygulama bilgilerini hazırladığında paketini yükleyebilir, reklam verebilir ve Crex hesabını yönetebilirsin.</p>
-        <div className="mt-5 flex flex-wrap gap-3"><Link href="/publish" className="dev-btn">Paket yükle</Link><Link href="/developer/settings" className="dev-btn dev-btn-outline">Geliştirici ayarları</Link><Link href="/developer" className="dev-btn dev-btn-outline">Başvuru bilgilerini gör</Link></div>
+        <div className="mt-5 flex flex-wrap gap-3"><Link href="/publish" className="dev-btn">Paket yükle</Link><Link href="/developer/operations" className="dev-btn dev-btn-outline">Operasyon masası</Link><Link href="/developer/settings" className="dev-btn dev-btn-outline">Geliştirici ayarları</Link><Link href="/developer" className="dev-btn dev-btn-outline">Başvuru bilgilerini gör</Link></div>
       </section>
     </DeveloperShell>
   )
