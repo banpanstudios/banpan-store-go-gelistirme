@@ -224,33 +224,49 @@ export function PlayStore({ user, apps, publishedApps, activeAds, query, onQuery
                     <p className="text-sm font-semibold">{user.name}</p>
                     <p className="truncate text-xs" style={{ color: 'var(--play-muted)' }}>{user.email}</p>
                   </div>
-                  <button type="button" role="menuitem" className="play-menu-item" onClick={() => { setMenuOpen(false); onOpenProfile() }}>
-                    <UserRound aria-hidden="true" /> Profil ve ayarlar
-                  </button>
-                  <button type="button" role="menuitem" className="play-menu-item" onClick={scrollToPublisher}>
-                    <Package aria-hidden="true" /> Uygulamalarım
-                  </button>
-                  <Link role="menuitem" href="/crex" className="play-menu-item" onClick={() => setMenuOpen(false)}>
-                    <Coins aria-hidden="true" /> Crex mağazası
-                  </Link>
-                  <Link role="menuitem" href="/crex/hesap" className="play-menu-item" onClick={() => setMenuOpen(false)}>
-                    <Wallet aria-hidden="true" /> Crex hesabım
-                  </Link>
-                  <Link role="menuitem" href="/advertise" className="play-menu-item" onClick={() => setMenuOpen(false)}>
-                    <Megaphone aria-hidden="true" /> Sponsorlu reklam ver
-                  </Link>
-                  <button type="button" role="menuitem" className="play-menu-item" onClick={() => { setMenuOpen(false); onToggleNotifications() }}>
-                    <Bell aria-hidden="true" /> Mağaza bildirimleri <small>{notifications ? 'Açık' : 'Kapalı'}</small>
-                  </button>
-                  <button type="button" role="menuitem" className="play-menu-item" onClick={() => { setMenuOpen(false); onToggleDefender() }}>
-                    <ShieldCheck aria-hidden="true" /> BANPAN Defender <small>{defenderEnabled ? 'Açık' : 'Kapalı'}</small>
-                  </button>
-                  <div className="px-2 py-1.5">
-                    <PushNotificationControl />
+                  <div role="group" aria-label="Hesap">
+                    <p className="play-menu-section-label">HESAP</p>
+                    <button type="button" role="menuitem" className="play-menu-item" onClick={() => { setMenuOpen(false); onOpenProfile() }}>
+                      <UserRound aria-hidden="true" /> Profil ve ayarlar
+                    </button>
                   </div>
-                  <button type="button" role="menuitem" className="play-menu-item" onClick={() => { setMenuOpen(false); onOpenHelp() }}>
-                    <CircleHelp aria-hidden="true" /> Yardım ve SSS
-                  </button>
+                  <hr className="play-menu-separator" aria-hidden="true" />
+                  <div role="group" aria-label="Mağaza ve Crex">
+                    <p className="play-menu-section-label">MAĞAZA & CREX</p>
+                    <button type="button" role="menuitem" className="play-menu-item" onClick={scrollToPublisher}>
+                      <Package aria-hidden="true" /> Uygulamalarım
+                    </button>
+                    <Link role="menuitem" href="/crex" className="play-menu-item" onClick={() => setMenuOpen(false)}>
+                      <Coins aria-hidden="true" /> Crex mağazası
+                    </Link>
+                    <Link role="menuitem" href="/crex/hesap" className="play-menu-item" onClick={() => setMenuOpen(false)}>
+                      <Wallet aria-hidden="true" /> Crex hesabım
+                    </Link>
+                    <Link role="menuitem" href="/advertise" className="play-menu-item" onClick={() => setMenuOpen(false)}>
+                      <Megaphone aria-hidden="true" /> Sponsorlu reklam ver
+                    </Link>
+                  </div>
+                  <hr className="play-menu-separator" aria-hidden="true" />
+                  <div role="group" aria-label="Bildirimler ve güvenlik">
+                    <p className="play-menu-section-label">BİLDİRİMLER & GÜVENLİK</p>
+                    <button type="button" role="menuitem" className="play-menu-item" onClick={() => { setMenuOpen(false); onToggleNotifications() }}>
+                      <Bell aria-hidden="true" /> Mağaza bildirimleri <small>{notifications ? 'Açık' : 'Kapalı'}</small>
+                    </button>
+                    <button type="button" role="menuitem" className="play-menu-item" onClick={() => { setMenuOpen(false); onToggleDefender() }}>
+                      <ShieldCheck aria-hidden="true" /> BANPAN Defender <small>{defenderEnabled ? 'Açık' : 'Kapalı'}</small>
+                    </button>
+                    <div className="play-menu-push">
+                      <PushNotificationControl />
+                    </div>
+                  </div>
+                  <hr className="play-menu-separator" aria-hidden="true" />
+                  <div role="group" aria-label="Destek">
+                    <p className="play-menu-section-label">DESTEK</p>
+                    <button type="button" role="menuitem" className="play-menu-item" onClick={() => { setMenuOpen(false); onOpenHelp() }}>
+                      <CircleHelp aria-hidden="true" /> Yardım ve SSS
+                    </button>
+                  </div>
+                  <hr className="play-menu-separator" aria-hidden="true" />
                   <button type="button" role="menuitem" className="play-menu-item is-danger" onClick={() => { setMenuOpen(false); onLogout() }}>
                     <LogOut aria-hidden="true" /> Çıkış yap
                   </button>
