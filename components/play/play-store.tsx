@@ -435,7 +435,9 @@ export function PlayStore({ user, apps, publishedApps, activeAds, query, onQuery
                             <span className={`play-status ${status.tone}`}>{status.label}</span>
                             {app.status === 'published' ? (
                               <Link href="/developer/settings" className="play-btn play-btn-outline">Geliştirici ayarları</Link>
-                            ) : app.status === 'pending_review' ? null : (
+                            ) : app.status === 'pending_review' ? (
+                              <Link href="/developer/apps" className="play-btn play-btn-outline">Başvuruyu görüntüle</Link>
+                            ) : (
                               <Link href={`/publish?appId=${encodeURIComponent(app.id)}`} className="play-btn play-btn-outline">Yayınla</Link>
                             )}
                             <button type="button" className="play-btn play-btn-quiet" aria-label={`${app.name} uygulamasını sil`} onClick={() => removeApp(app)}>
