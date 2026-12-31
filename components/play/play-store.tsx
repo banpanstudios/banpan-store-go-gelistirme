@@ -63,7 +63,7 @@ export type PlayStoreSettings = {
 }
 
 type PlayStoreProps = {
-  user: { id: string; name: string; email: string }
+  user: { id: string; name: string; email: string; image: string | null }
   apps: PlayOwnedApp[]
   publishedApps: PlayPublishedApp[]
   activeAds: PlayAd[]
@@ -213,7 +213,7 @@ export function PlayStore({ user, apps, publishedApps, activeAds, query, onQuery
             </button>
             <div className="play-account" ref={accountRef}>
               <button type="button" className="play-avatar" aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Hesap menüsü" onClick={() => setMenuOpen((open) => !open)}>
-                {user.name.slice(0, 1).toLocaleUpperCase('tr-TR')}
+                {user.image ? <img src={user.image} alt="" /> : user.name.slice(0, 1).toLocaleUpperCase('tr-TR')}
               </button>
               {menuOpen ? (
                 <div role="menu" aria-label="Hesap menüsü" className="play-menu">

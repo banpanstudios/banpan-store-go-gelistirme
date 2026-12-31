@@ -10,6 +10,7 @@ import { revalidatePath } from 'next/cache'
 import { isAccountRestricted } from '@/lib/account-access'
 import { hasValidCrexContactDetails } from '@/lib/crex-account'
 import { registerDeveloperKey } from '@/lib/security/developer-registry'
+import { put } from '@vercel/blob'
 
 async function getUserId() {
   const session = await auth.api.getSession({ headers: await headers() })
@@ -21,6 +22,7 @@ async function getUserId() {
 export async function updateUserSettings(input: { twoFactorEnabled?: boolean; passkeysEnabled?: boolean; notificationsEnabled?: boolean; defenderEnabled?: boolean; language?: string; theme?: string; animationSpeed?: string }) {
   const userId = await getUserId()
   const current = await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1)
+  if (input.language && !['tr', 'en'].includes(input.language)) throw new Error('Dil seçimi geçersiz.')
   if (input.animationSpeed && !['slow', 'normal', 'fast'].includes(input.animationSpeed)) throw new Error('Animasyon hızı seçimi geçersiz.')
   if (input.theme && !['system', 'white', 'dark', 'black', 'light', 'transparent', 'login'].includes(input.theme) && !/^personal:#[0-9a-fA-F]{6}$/.test(input.theme)) throw new Error('Mağaza görünümü seçimi geçersiz.')
   const values = { userId, twoFactorEnabled: input.twoFactorEnabled ?? current[0]?.twoFactorEnabled ?? false, passkeysEnabled: input.passkeysEnabled ?? current[0]?.passkeysEnabled ?? false, notificationsEnabled: input.notificationsEnabled ?? current[0]?.notificationsEnabled ?? true, defenderEnabled: input.defenderEnabled ?? current[0]?.defenderEnabled ?? true, language: input.language ?? current[0]?.language ?? 'tr', theme: input.theme ?? current[0]?.theme ?? 'system', animationSpeed: input.animationSpeed ?? current[0]?.animationSpeed ?? 'normal', updatedAt: new Date() }
@@ -115,6 +117,20 @@ export async function updateAccountProfile(input: { name: string }) {
   if (name.length < 2 || name.length > 80) throw new Error('Ad 2 ile 80 karakter arasında olmalı.')
   await db.update(user).set({ name, updatedAt: new Date() }).where(eq(user.id, userId))
   return { name }
+}
+
+export async function saveProfilePhoto(formData: FormData) {
+  const userId = await getUserId()
+  const file = formData.get('photo')
+  if (!(file instanceof File) || file.type !== 'image/webp' || file.size < 16 || file.size > 1_000_000) throw new Error('512px’e kadar WebP fotoğraf seç; dosya 1 MB’tan küçük olmalı.')
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const signature = new TextDecoder().decode(bytes.slice(0, 4)) === 'RIFF' && new TextDecoder().decode(bytes.slice(8, 12)) === 'WEBP'
+  if (!signature) throw new Error('Fotoğraf dosyası geçerli bir WebP değil.')
+  const owner = createHash('sha256').update(userId).digest('hex')
+  const blob = await put(`profile-avatars/${owner}/${randomBytes(16).toString('hex')}.webp`, file, { access: 'public', contentType: 'image/webp', addRandomSuffix: false, allowOverwrite: false })
+  await db.update(user).set({ image: blob.url, updatedAt: new Date() }).where(eq(user.id, userId))
+  revalidatePath('/', 'layout')
+  return { image: blob.url }
 }
 
 export async function generateDeveloperAccessKey() {
