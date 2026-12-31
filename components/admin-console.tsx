@@ -17,7 +17,7 @@ function SecurityPassword() {
 }
 
 export function AdminConsole({ data }: { data: AdminData }) {
-  const { users, pendingApps, publishedApps, managedApps, pendingFonts, settings, updates, ads, reviews } = data
+  const { users, pendingApps, publishedApps, managedApps, pendingFonts, settings, updates, ads, reviews, adminCrexPlans } = data
   const pendingAds = ads.filter((ad) => ad.status === 'pending').length
   return <main className="admin-console min-h-screen px-5 py-8 text-slate-100 sm:px-8"><div className="mx-auto max-w-7xl"><header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6"><div><p className="text-sm font-bold uppercase tracking-[.16em] text-blue-700">BANPAN Store Go · Yönetim</p><h1 className="mt-2 text-4xl font-black tracking-tight">Yönetim merkezi</h1><p className="mt-2 text-sm text-slate-600">Hesaplar, yayın incelemeleri ve mağaza bildirimleri.</p></div><div className="flex flex-wrap gap-2"><Link href="/admin/accounts" className="inline-flex items-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 transition hover:-translate-y-0.5">Askıdaki hesaplar</Link><form action={adminLogout}><button className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold">Çıkış yap</button></form></div></header>
 
@@ -41,7 +41,7 @@ export function AdminConsole({ data }: { data: AdminData }) {
 
     <section id="admin-crex-queue" className="mt-8 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200"><h2 className="text-xl font-black">Crex ürün incelemeleri</h2><p className="mt-1 text-sm text-slate-600">Onaylanan yazı tipleri ve görseller Crex mağazasında satışa açılır.</p>{pendingFonts.length === 0 ? <p className="mt-5 rounded-2xl bg-slate-50 p-5 text-sm text-slate-500">Bekleyen ürün yok.</p> : <div className="mt-5 grid gap-3">{pendingFonts.map((font) => <article key={font.id} className="rounded-2xl border border-slate-200 p-4"><h3 className="font-extrabold">{font.name} · {font.price} Crex</h3><p className="mt-1 text-sm text-slate-500">{font.productType === 'image' ? 'Görsel' : 'Yazı tipi'} · {font.ownerName ?? 'Hesap'} ({font.ownerEmail ?? font.ownerId})</p><p className="mt-2 text-sm text-slate-700">{font.description}</p>{font.previewUrl && <a href={font.previewUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-bold text-blue-700 underline">Önizlemeyi aç</a>} <a href={font.fileUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-bold text-blue-700 underline">{font.productType === 'image' ? 'Görsel dosyasını aç' : 'Yazı tipi dosyasını aç'}</a><div className="mt-4 flex flex-wrap gap-2"><form action={approveCrexFont.bind(null, font.id)} className="flex flex-wrap items-end gap-2"><SecurityPassword /><button className="h-10 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white">Onayla ve mağazaya ekle</button></form><form action={rejectCrexFont.bind(null, font.id)} className="flex flex-wrap items-end gap-2"><SecurityPassword /><button className="h-10 rounded-xl border border-rose-200 px-4 text-sm font-bold text-rose-700">Reddet</button></form></div></article>)}</div>}</section>
 
-    <AdminCrexPlans pendingPlans={data.pendingCrexPlans} users={users.map(({ id, name, email }) => ({ id, name, email }))} />
+    <AdminCrexPlans pendingPlans={data.pendingCrexPlans} adminPlans={adminCrexPlans} users={users.map(({ id, name, email }) => ({ id, name, email }))} />
 
     <AdminUpdateManager updates={updates} />
     <AdminAppUpload />

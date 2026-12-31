@@ -29,7 +29,7 @@ export async function submitCrexPlan(formData: FormData) {
   if (![databaseMb, serverMb].every((value) => Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000)) throw new Error('Veri tabanı ve sunucu limitleri 0 ile 1.000.000 MB arasında olmalı.')
   if (familySharingEnabled && (!Number.isSafeInteger(familyMemberLimit) || familyMemberLimit < 1 || familyMemberLimit > 20)) throw new Error('Aile planı 1 ile 20 ek üye arasında olmalı.')
 
-  await db.insert(crexPlans).values({ id: crypto.randomUUID(), ownerId, name, description, price, conversationLimit, databaseMb, serverMb, familySharingEnabled, familyMemberLimit, status: 'pending' })
+  await db.insert(crexPlans).values({ id: crypto.randomUUID(), ownerId, name, description, price, durationDays: 7, conversationLimit, databaseMb, serverMb, familySharingEnabled, familyMemberLimit, status: 'pending' })
   revalidatePath('/crex')
   revalidatePath('/admin')
 }
@@ -43,27 +43,32 @@ export async function buyCrexPlan(planId: string) {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`)
     const [plan] = await tx.select().from(crexPlans).where(and(eq(crexPlans.id, planId), eq(crexPlans.status, 'approved'))).limit(1)
     if (!plan) throw new Error('Bu plan mağazada mevcut değil.')
-    if (plan.ownerId === userId) throw new Error('Kendi planını satın alamazsın.')
-    const [seller] = await tx.select({ id: user.id, isSuspended: user.isSuspended, isClosed: user.isClosed, banned: user.banned }).from(user).where(eq(user.id, plan.ownerId)).limit(1)
-    if (!seller || seller.isSuspended || seller.isClosed || seller.banned) throw new Error('Plan yayıncısının hesabı şu anda satış yapamıyor.')
-    const [sellerContact] = await tx.select({ crexAccountEnabled: userContactDetails.crexAccountEnabled, phone: userContactDetails.phone, addressLine: userContactDetails.addressLine, city: userContactDetails.city, country: userContactDetails.country }).from(userContactDetails).where(eq(userContactDetails.userId, plan.ownerId)).limit(1)
-    if (!isCrexAccountComplete(sellerContact)) throw new Error('Plan yayıncısı Crex hesabını henüz etkinleştirmedi.')
+    if (!plan.adminManaged && plan.ownerId === userId) throw new Error('Kendi planını satın alamazsın.')
+    if (!plan.adminManaged) {
+      const [seller] = await tx.select({ id: user.id, isSuspended: user.isSuspended, isClosed: user.isClosed, banned: user.banned }).from(user).where(eq(user.id, plan.ownerId)).limit(1)
+      if (!seller || seller.isSuspended || seller.isClosed || seller.banned) throw new Error('Plan yayıncısının hesabı şu anda satış yapamıyor.')
+      const [sellerContact] = await tx.select({ crexAccountEnabled: userContactDetails.crexAccountEnabled, phone: userContactDetails.phone, addressLine: userContactDetails.addressLine, city: userContactDetails.city, country: userContactDetails.country }).from(userContactDetails).where(eq(userContactDetails.userId, plan.ownerId)).limit(1)
+      if (!isCrexAccountComplete(sellerContact)) throw new Error('Plan yayıncısı Crex hesabını henüz etkinleştirmedi.')
+    }
     const [active] = await tx.select({ id: crexSubscriptions.id }).from(crexSubscriptions).where(and(eq(crexSubscriptions.userId, userId), eq(crexSubscriptions.planId, plan.id), gt(crexSubscriptions.expiresAt, new Date()))).limit(1)
     if (active) throw new Error('Bu plan hesabında zaten etkin.')
     const [wallet] = await tx.select({ balance: sql<number>`coalesce(sum(${crexLedger.amount}), 0)::int` }).from(crexLedger).where(eq(crexLedger.userId, userId))
     const balance = Number(wallet?.balance ?? 0)
-    if (balance < plan.price) throw new Error(`Bu plan haftalık ${plan.price} Crex. Bakiyen yetersiz.`)
+    if (balance < plan.price) throw new Error(`Bu ${plan.durationDays} günlük plan ${plan.price} Crex. Bakiyen yetersiz.`)
     const subscriptionId = crypto.randomUUID()
     const now = new Date()
-    const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+    const expiresAt = new Date(now.getTime() + plan.durationDays * 24 * 60 * 60 * 1000)
     await tx.insert(crexSubscriptions).values({ id: subscriptionId, userId, planId: plan.id, planName: plan.name, price: plan.price, conversationLimit: plan.conversationLimit, databaseMb: plan.databaseMb, serverMb: plan.serverMb, familySharingEnabled: plan.familySharingEnabled, familyMemberLimit: plan.familyMemberLimit, startsAt: now, expiresAt })
     await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: -plan.price, reason: 'plan_purchase', referenceId: subscriptionId })
-    await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId: plan.ownerId, amount: plan.price, reason: 'plan_sale', referenceId: subscriptionId })
-    await tx.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: plan.ownerId, senderId: 'crex-plan-store', kind: 'notice', title: 'Crex planın satın alındı', body: `${plan.name} planı ${plan.price} Crex karşılığında satın alındı.` })
+    if (!plan.adminManaged) {
+      await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId: plan.ownerId, amount: plan.price, reason: 'plan_sale', referenceId: subscriptionId })
+      await tx.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: plan.ownerId, senderId: 'crex-plan-store', kind: 'notice', title: 'Crex planın satın alındı', body: `${plan.name} planı ${plan.price} Crex karşılığında satın alındı.` })
+    }
     return { balance: balance - plan.price, expiresAt }
   })
   revalidatePath('/crex')
   revalidatePath('/crex/hesap')
+  revalidatePath('/crex/planlar')
   return result
 }
 
