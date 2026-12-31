@@ -32,7 +32,7 @@ const tones = {
   },
 } as const
 
-export function AuthForm({ mode, redirectTo = '/', tone = 'light' }: { mode: 'sign-in' | 'sign-up'; redirectTo?: string; tone?: Tone }) {
+export function AuthForm({ mode, redirectTo = '/', tone = 'light', socialProviders = [] }: { mode: 'sign-in' | 'sign-up'; redirectTo?: string; tone?: Tone; socialProviders?: Array<'google'> }) {
   const router = useRouter()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -54,10 +54,11 @@ export function AuthForm({ mode, redirectTo = '/', tone = 'light' }: { mode: 'si
     const email = String(data.get('email'))
     const password = String(data.get('password'))
     const name = String(data.get('name') || '')
+    const rememberMe = data.get('rememberMe') === 'on'
 
     try {
       const result = mode === 'sign-in'
-        ? await authClient.signIn.email({ email, password })
+        ? await authClient.signIn.email({ email, password, rememberMe })
         : await authClient.signUp.email({ email, password, name })
 
       if (result.error) {
@@ -94,6 +95,22 @@ export function AuthForm({ mode, redirectTo = '/', tone = 'light' }: { mode: 'si
     }
   }
 
+  async function signInWithSocial(provider: 'google') {
+    setError('')
+    setPending(true)
+    try {
+      const result = await authClient.signIn.social({
+        provider,
+        callbackURL: `/two-factor/setup?next=${encodeURIComponent(redirectTo)}`,
+      })
+      if (result.error) setError('Bu sağlayıcıyla giriş tamamlanamadı. Lütfen yeniden deneyin.')
+    } catch {
+      setError('Bu sağlayıcıyla giriş tamamlanamadı. Lütfen yeniden deneyin.')
+    } finally {
+      setPending(false)
+    }
+  }
+
   async function signInWithPasskey() {
     const accepted = await confirm({ title: 'Geçiş anahtarıyla giriş', message: 'BANPAN mağazasına geçiş anahtarıyla giriş yapmak istediğinize emin misiniz?', confirmLabel: 'Devam et' })
     if (!accepted) return
@@ -118,7 +135,8 @@ export function AuthForm({ mode, redirectTo = '/', tone = 'light' }: { mode: 'si
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
-      <div role="note" className={`auth-email-warning rounded-xl border px-4 py-3 text-sm leading-6 ${t.note}`}><strong className="block">Hesap bilgilerinizi giriniz.</strong> Gmail adresleri kabul edilmemektedir. Hesabınız yoksa @sts.com veya @banpansoftware.com uzantılı yeni bir hesap oluşturun (ücretsiz).</div>
+      {mode === 'sign-up' && <div role="note" className={`auth-email-warning rounded-xl border px-4 py-3 text-sm leading-6 ${t.note}`}><strong className="block">Hesap bilgilerinizi giriniz.</strong> Parolalı BANPAN hesabı için @sts.com veya @banpansoftware.com adresi kullanın. Google ile doğrulanan Gmail adresleri kabul edilir.</div>}
+      {mode === 'sign-in' && <p role="note" className={`rounded-xl border px-4 py-3 text-sm leading-6 ${t.group}`}>BANPAN RATA koruması etkin: hatalı giriş ve doğrulama istekleri sınırlandırılır.</p>}
       {mode === 'sign-up' && (
         <>
           <label htmlFor="auth-name" className={`grid gap-2 text-sm font-extrabold ${t.label}`}>
@@ -142,14 +160,23 @@ export function AuthForm({ mode, redirectTo = '/', tone = 'light' }: { mode: 'si
         Parolanız
         <input id="auth-password" name="password" type="password" autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'} minLength={8} required className={t.input} placeholder={mode === 'sign-in' ? 'Parolanızı girin' : 'En az 8 karakter'} />
       </label>
+      {mode === 'sign-in' && <label className={`flex min-h-11 items-center gap-3 text-sm font-semibold ${t.label}`}><input name="rememberMe" type="checkbox" defaultChecked className="size-4 accent-[#6cb8ff]" />E-posta/parola girişinde bu tarayıcıda beni hatırla</label>}
       {error && <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-5" onClick={() => setError('')}><section role="alertdialog" aria-modal="true" aria-labelledby="auth-error-title" className="w-full max-w-md rounded-2xl border border-[#f1d4d7] bg-white p-7 text-center shadow-2xl" onClick={(event) => event.stopPropagation()}><div aria-hidden="true" className="mx-auto grid size-12 place-items-center rounded-2xl bg-[#fff0f1] text-lg font-black text-[#c52b3a]">!</div><h2 id="auth-error-title" className="mt-4 text-xl font-black text-[#17191d]">İşlem tamamlanamadı</h2><p role="alert" className="mt-2 text-sm leading-6 text-[#555b65]">{error}</p><button type="button" autoFocus onClick={() => setError('')} className="mt-6 min-h-11 rounded-lg bg-[#0067c0] px-6 py-3 text-sm font-extrabold text-white hover:bg-[#005aa7]">Anladım</button></section></div>}
       <button disabled={pending} aria-busy={pending} className="flex h-12 items-center justify-center gap-3 rounded-lg bg-[#0067c0] text-sm font-extrabold text-white shadow-sm transition hover:bg-[#005aa7] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#6cb8ff]/40 disabled:cursor-wait disabled:opacity-60">
         {pending && <RingLoader size={28} />}
         {pending ? 'İşleminiz sürüyor…' : mode === 'sign-in' ? 'Giriş yapınız' : 'Hesabınızı oluşturunuz'}
       </button>
-      {mode === 'sign-in' && (
+      {socialProviders.length > 0 && (
         <>
           <div className={`flex items-center gap-3 text-xs font-semibold ${t.divider}`} aria-hidden="true"><span className={`h-px flex-1 ${t.line}`} /> veya <span className={`h-px flex-1 ${t.line}`} /></div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {socialProviders.includes('google') && <button type="button" disabled={pending} onClick={() => void signInWithSocial('google')} className={`flex h-12 items-center justify-center gap-2 rounded-lg border text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#6cb8ff]/30 disabled:cursor-wait disabled:opacity-60 ${t.secondary}`}><span aria-hidden="true" className="font-black text-[#6cb8ff]">G</span>Google ile devam et</button>}
+          </div>
+        </>
+      )}
+      {mode === 'sign-in' && (
+        <>
+          {socialProviders.length > 0 && <div className={`flex items-center gap-3 text-xs font-semibold ${t.divider}`} aria-hidden="true"><span className={`h-px flex-1 ${t.line}`} /> veya <span className={`h-px flex-1 ${t.line}`} /></div>}
           <button type="button" disabled={pending} onClick={signInWithPasskey} className={`h-12 rounded-lg border text-sm font-extrabold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#6cb8ff]/30 disabled:cursor-wait disabled:opacity-60 ${t.secondary}`}>
             Geçiş anahtarıyla giriş yapınız
           </button>
