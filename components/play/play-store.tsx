@@ -26,6 +26,9 @@ export type PlayPublishedApp = PlayApp & {
   developerBadge: string | null
   reason: string
   highlights: string
+  pricing?: string | null
+  crexPrice?: number | null
+  containsAds?: string | null
 }
 
 export type PlayOwnedApp = {
@@ -316,11 +319,9 @@ export function PlayStore({ user, apps, publishedApps, activeAds, query, onQuery
             <>
               <PlayFeatured rotationMinutes={storeSettings.gameRotationMinutes} crexAdsEnabled={storeSettings.crexAdsEnabled} />
 
-              {activeAds.length > 0 ? (
-                <div className="play-ad-inline" aria-label="Sponsorlu reklamlar">
-                  <PlayAdRail ads={activeAds} hourPrice={storeSettings.adHourPrice} />
-                </div>
-              ) : null}
+              <div className="play-ad-inline" aria-label="Sponsorlu reklamlar ve geliştirici geri bildirimi">
+                <PlayAdRail ads={activeAds} hourPrice={storeSettings.adHourPrice} />
+              </div>
 
               {publishedApps.length === 0 ? (
                 <section className="play-section" aria-labelledby="play-empty-title">
@@ -350,9 +351,18 @@ export function PlayStore({ user, apps, publishedApps, activeAds, query, onQuery
                       <Link href="/apps" className="play-link">Tümünü gör</Link>
                     </div>
                     <div className="play-list">
-                      {publishedApps.slice(0, 6).map((app) => (
-                        <PlayAppRow key={app.id} app={app} action={<PlayInstallAction app={app} />} onDeveloperClick={onOpenDeveloper} />
-                      ))}
+                      {publishedApps.slice(0, 6).map((app) => {
+                        const pricing = app.pricing === 'Ücretli' && Number.isFinite(app.crexPrice) && app.crexPrice && app.crexPrice > 0
+                          ? `${app.crexPrice.toLocaleString('tr-TR')} Crex`
+                          : app.pricing === 'Ücretsiz' ? 'Ücretsiz' : 'Belirtilmedi'
+                        return <PlayAppRow key={app.id} app={app} action={<PlayInstallAction app={app} />} onDeveloperClick={onOpenDeveloper} developerPanel={
+                          <section aria-label={`${app.name} geliştirici ve uygulama bilgileri`}>
+                            <p className="play-row-developer-title">BANPAN Developer</p>
+                            <p className="play-row-developer-description">{app.highlights || app.reason || app.description}</p>
+                            <div className="play-row-disclosures"><span>Reklam: {app.containsAds ?? 'Belirtilmedi'}</span><span>Fiyat: {pricing}</span></div>
+                          </section>
+                        } />
+                      })}
                     </div>
                   </section>
 

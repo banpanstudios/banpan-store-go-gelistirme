@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowUpRight, Megaphone, Sparkles } from 'lucide-react'
+import { ArrowUpRight, Megaphone, MessageCircle, Sparkles } from 'lucide-react'
 
 export type PlayAd = {
   id: string
@@ -46,7 +46,8 @@ export function PlayAdCard({ ad }: { ad: PlayAd }) {
 
 export function PlayAdRail({ ads, hourPrice }: { ads: PlayAd[]; hourPrice: number }) {
   return (
-    <div className="play-adrail-inner">
+    <div className="play-adrail-content">
+      <div className="play-adrail-inner">
       <div className="play-adrail-head">
         <span className="play-adrail-title">Sponsorlu</span>
         <span className="play-adrail-sub">Reklam alanı</span>
@@ -65,6 +66,12 @@ export function PlayAdRail({ ads, hourPrice }: { ads: PlayAd[]; hourPrice: numbe
           <Link href="/advertise" className="play-adrail-more">Sen de reklam ver · {hourPrice} Crex/saat</Link>
         </>
       )}
+      </div>
+      <Link href="/apps" className="play-ad-feedback">
+        <MessageCircle aria-hidden="true" />
+        <span><strong>Geliştiricilere geri bildirim gönder</strong><small>Bir uygulama seçip yorumunu paylaş.</small></span>
+        <ArrowUpRight aria-hidden="true" className="play-ad-feedback-arrow" />
+      </Link>
     </div>
   )
 }
