@@ -11,6 +11,7 @@ export type CrexPlanCard = {
   name: string
   description: string
   price: number
+  durationDays: number
   conversationLimit: number
   databaseMb: number
   serverMb: number
@@ -67,9 +68,10 @@ export function CrexPlanStore({ plans, ownPlans, subscriptions, userId }: { plan
   return (
     <section className="mt-12" aria-labelledby="crex-plans-heading">
       <div className="border-b border-white/10 pb-5">
-        <p className="text-xs font-bold uppercase tracking-[.16em] text-cyan-200">Haftalık üyelikler</p>
+        <p className="text-xs font-bold uppercase tracking-[.16em] text-cyan-200">Crex üyelikleri</p>
         <h2 id="crex-plans-heading" className="mt-2 text-2xl font-black">Plan mağazası</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-400">Geliştiricilerin oluşturduğu planları Crex ile satın al. Plan hakları bu mağazada kayıtlıdır; sohbet, veri tabanı ve sunucu kullanımını başka bir Gada hizmetinde otomatik olarak açmaz veya sınırlamaz.</p>
+        <a href="/crex/planlar" className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-cyan-200/30 px-4 py-2 text-sm font-bold text-cyan-100 hover:bg-cyan-200/10">Resmî aylık planları gör</a>
       </div>
 
       {status && <p role="status" className="mt-4 rounded-xl border border-emerald-300/25 bg-emerald-300/10 px-4 py-3 text-sm text-emerald-100">{status}</p>}
@@ -79,11 +81,11 @@ export function CrexPlanStore({ plans, ownPlans, subscriptions, userId }: { plan
         {plans.length === 0 ? <p className="rounded-2xl border border-white/10 bg-[#15181e] p-6 text-sm text-zinc-400">Henüz onaylı plan yok.</p> : plans.map((plan) => {
           const isOwner = plan.ownerId === userId
           return <article key={plan.id} className="flex flex-col rounded-2xl border border-white/10 bg-[#15181e] p-5">
-            <div className="flex items-start justify-between gap-3"><div><h3 className="text-xl font-black">{plan.name}</h3><p className="mt-1 text-sm text-zinc-400">{plan.ownerName ?? 'Geliştirici'}</p></div><span className="shrink-0 rounded-lg bg-cyan-200/10 px-3 py-1.5 text-sm font-bold text-cyan-100">{plan.price.toLocaleString('tr-TR')} Crex / hafta</span></div>
+            <div className="flex items-start justify-between gap-3"><div><h3 className="text-xl font-black">{plan.name}</h3><p className="mt-1 text-sm text-zinc-400">{plan.ownerName ?? 'Geliştirici'}</p></div><span className="shrink-0 rounded-lg bg-cyan-200/10 px-3 py-1.5 text-sm font-bold text-cyan-100">{plan.price.toLocaleString('tr-TR')} Crex · {plan.durationDays} gün</span></div>
             <p className="mt-3 min-h-12 text-sm leading-6 text-zinc-300">{plan.description}</p>
             <dl className="mt-4 grid grid-cols-3 gap-2 text-center text-xs"><div className="rounded-xl bg-[#20252d] p-3"><dt className="text-zinc-400">Sohbet</dt><dd className="mt-1 font-bold text-white">{plan.conversationLimit}</dd></div><div className="rounded-xl bg-[#20252d] p-3"><dt className="text-zinc-400">Veri tabanı</dt><dd className="mt-1 font-bold text-white">{plan.databaseMb} MB</dd></div><div className="rounded-xl bg-[#20252d] p-3"><dt className="text-zinc-400">Sunucu</dt><dd className="mt-1 font-bold text-white">{plan.serverMb} MB</dd></div></dl>
             <p className="mt-3 text-xs text-zinc-400">{plan.familySharingEnabled ? `Aile paylaşımı · en fazla ${plan.familyMemberLimit} ek üye` : 'Bireysel kullanım'}</p>
-            {isOwner ? <p className="mt-5 rounded-xl border border-white/10 px-4 py-3 text-center text-sm text-zinc-400">Kendi planın</p> : <button type="button" disabled={pending} onClick={() => run(() => buyCrexPlan(plan.id), 'Plan satın alındı. 7 günlük erişim ve kayıtlı haklar hesabına eklendi.')} className="mt-auto min-h-11 rounded-xl bg-cyan-200 px-4 py-2.5 text-sm font-black text-[#101318] hover:bg-cyan-100 disabled:opacity-60">{pending ? 'İşleniyor…' : 'Crex ile satın al'}</button>}
+            {isOwner ? <p className="mt-5 rounded-xl border border-white/10 px-4 py-3 text-center text-sm text-zinc-400">Kendi planın</p> : <button type="button" disabled={pending} onClick={() => run(() => buyCrexPlan(plan.id), 'Plan satın alındı. Süreli erişim ve kayıtlı haklar hesabına eklendi.')} className="mt-auto min-h-11 rounded-xl bg-cyan-200 px-4 py-2.5 text-sm font-black text-[#101318] hover:bg-cyan-100 disabled:opacity-60">{pending ? 'İşleniyor…' : 'Crex ile satın al'}</button>}
           </article>
         })}
       </div>
