@@ -40,8 +40,9 @@ export function StoreExperience({ children, runtime, initialTheme = 'transparent
   const [launching, setLaunching] = useState(!isAdminRoute && !isAuthRoute)
   const [storeTheme, setStoreTheme] = useState(() => normalizeStoreTheme(initialTheme))
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
-  const showQuickLinks = !partnerPortal && !['/', '/apps', '/games', '/sign-in', '/sign-up', '/sign-out', '/forgot-password', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
-  const showAssistant = !partnerPortal && !['/sign-in', '/sign-up', '/sign-out', '/forgot-password', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
+  const isAppDetailRoute = pathname.startsWith('/apps/')
+  const showQuickLinks = !partnerPortal && !isAppDetailRoute && !['/', '/apps', '/games', '/sign-in', '/sign-up', '/sign-out', '/forgot-password', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
+  const showAssistant = !partnerPortal && !isAppDetailRoute && !['/sign-in', '/sign-up', '/sign-out', '/forgot-password', '/admin/login', '/developer/login', '/developer'].includes(pathname) && !pathname.startsWith('/admin')
   const isPlayRoute = ['/', '/apps', '/games'].includes(pathname)
   const themeKey = storeThemeKey(storeTheme)
 
