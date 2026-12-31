@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
-import { BarChart3, BookOpen, Coins, HelpCircle, LayoutDashboard, Megaphone, Menu, PackagePlus, Settings, Store, X } from 'lucide-react'
+import { Activity, BarChart3, BookOpen, Coins, HelpCircle, LayoutDashboard, Megaphone, Menu, PackagePlus, Settings, Store, X } from 'lucide-react'
 
 type NavItem = { label: string; href: string; icon: typeof LayoutDashboard; match?: string[] }
 
@@ -15,6 +15,7 @@ export function DeveloperShell({ children, email, storeHomeHref, title, descript
     { heading: 'Genel', items: [
       { label: 'Genel bakış', href: '/developer/panel', icon: LayoutDashboard },
       { label: 'Analizler', href: '/developer/analytics', icon: BarChart3 },
+      { label: 'Operasyon masası', href: '/developer/operations', icon: Activity },
     ] },
     { heading: 'Uygulamalar', items: [
       { label: 'Paket yükle', href: '/publish', icon: PackagePlus },

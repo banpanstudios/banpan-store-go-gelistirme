@@ -91,7 +91,7 @@ export async function unpublishApp(appId: string) {
 function parseScreenshots(raw: string, ownerId: string) {
   let list: unknown
   try { list = JSON.parse(raw) } catch { throw new Error('Ekran görüntüleri okunamadı.') }
-  if (!Array.isArray(list) || list.length > 8) throw new Error('En fazla 8 ekran görüntüsü yükleyebilirsin.')
+  if (!Array.isArray(list) || list.length < 3 || list.length > 14) throw new Error('3 ile 14 arasında ekran görüntüsü yüklemelisin.')
   return list.map((item) => {
     const url = new URL(String(item))
     if (url.protocol !== 'https:' || url.search || url.hash || !url.hostname.endsWith('.public.blob.vercel-storage.com') || !url.pathname.startsWith(`/screenshots/${ownerId}/`) || !/\.(png|jpe?g|webp)$/i.test(url.pathname)) throw new Error('Ekran görüntüsü adresi geçersiz.')
@@ -134,7 +134,8 @@ export async function submitPublishRequest(formData: FormData) {
     if (Number.isNaN(scheduledPublishAt.getTime()) || scheduledPublishAt.getTime() < Date.now() + 60_000 || scheduledPublishAt.getTime() > Date.now() + 365 * 86_400_000) throw new Error('Yayın tarihi gelecekte ve en fazla 1 yıl içinde olmalı.')
   }
   const screenshots = parseScreenshots(String(formData.get('screenshots') || '[]'), ownerId)
-  if (screenshots.length < 2) throw new Error('Sertifikasyon incelemesi için en az 2 ekran görüntüsü yükle.')
+  const screenshotsDescription = String(formData.get('screenshotsDescription') ?? '').trim()
+  if (screenshotsDescription.length < 10 || screenshotsDescription.length > 1200) throw new Error('Ekran görüntüsü açıklaması 10–1200 karakter arasında olmalı.')
   const [accessProfile] = await db.select({ active: developerProfiles.accessKeyActive }).from(developerProfiles).where(eq(developerProfiles.userId, ownerId)).limit(1)
   if (!accessProfile?.active) throw new Error('Geliştirici ayarlarından erişim anahtarını oluşturup etkinleştirmeden başvuru gönderemezsin.')
   const uploadReason = String(formData.get('packageReason') ?? '').trim()
@@ -159,6 +160,7 @@ export async function submitPublishRequest(formData: FormData) {
     publishMode,
     scheduledPublishAt: scheduledPublishAt?.toISOString() ?? null,
     screenshots,
+    screenshotsDescription,
     metaVerifierPassed: true,
     packageName: submittedPackageName,
     packageFileName,

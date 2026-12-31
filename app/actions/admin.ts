@@ -131,9 +131,11 @@ export async function approveApp(appId: string, formData: FormData) {
   const [pending] = await db.select({ id: apps.id, userId: apps.userId, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSecurityPassed: apps.packageSecurityPassed, packageFileType: apps.packageFileType, metaVerifierPassed: apps.metaVerifierPassed, screenshots: apps.screenshots, scheduledPublishAt: apps.scheduledPublishAt }).from(apps).where(and(eq(apps.id, appId), eq(apps.status, 'pending_review'))).limit(1)
   if (!pending) throw new Error('Bu uygulama artık incelemede değil.')
   if (!pending.metaVerifierPassed) throw new Error('BANPAN TXT Meta Verifier doğrulaması geçmeden onaylanamaz.')
-  if (pending.screenshots.length < 2) throw new Error('Sertifikasyon ekran görüntüleri eksik.')
+  if (pending.screenshots.length < 3 || pending.screenshots.length > 14) throw new Error('Sertifikasyon için 3–14 ekran görüntüsü gerekli.')
   const [request] = await db.select({ answers: publishRequests.answers }).from(publishRequests).where(and(eq(publishRequests.appId, appId), eq(publishRequests.status, 'pending'))).orderBy(desc(publishRequests.createdAt)).limit(1)
-  const publishMode = (request?.answers as { publishMode?: string } | undefined)?.publishMode ?? 'immediate'
+  const answers = request?.answers as { publishMode?: string; screenshotsDescription?: string } | undefined
+  if (!answers?.screenshotsDescription || answers.screenshotsDescription.trim().length < 10 || answers.screenshotsDescription.length > 1200) throw new Error('Sertifikasyon ekran görüntülerinin açıklaması eksik veya geçersiz.')
+  const publishMode = answers?.publishMode ?? 'immediate'
   if (!pending.packageFormatVerified || !pending.packageSignatureVerified || !pending.packageSecurityPassed) throw new Error('Yayınlamadan önce paket biçimini, güvenlik analizini ve geliştirici imzasını doğrula.')
   const securityState = await verifyAppSecurityState(appId)
   if (!securityState.eligible) {
