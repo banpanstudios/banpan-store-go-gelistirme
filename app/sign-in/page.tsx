@@ -8,8 +8,15 @@ import { db } from '@/lib/db'
 import { adminSettings } from '@/lib/db/schema'
 import { eq } from 'drizzle-orm'
 
-export default async function SignIn() {
-  if ((await auth.api.getSession({ headers: await headers() }))?.user) redirect('/')
+function safeRedirectPath(value: string | string[] | undefined) {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/'
+  return value
+}
+
+export default async function SignIn({ searchParams }: { searchParams: Promise<{ callbackURL?: string | string[] }> }) {
+  const query = await searchParams
+  const redirectTo = safeRedirectPath(query.callbackURL)
+  if ((await auth.api.getSession({ headers: await headers() }))?.user) redirect(redirectTo)
   const [settings] = await db.select({ loginMessage: adminSettings.loginMessage }).from(adminSettings).where(eq(adminSettings.id, 'default')).limit(1)
   const loginMessage = settings?.loginMessage ?? 'Her zaman daha ileri'
 
@@ -25,7 +32,7 @@ export default async function SignIn() {
         <p className="mt-2 text-sm font-medium leading-6 text-white/75">BANPAN Hesabınızla giriş yapın.</p>
         <div className="mt-6">
           <div className="mb-5"><h3 className="text-lg font-extrabold tracking-tight text-white">Giriş bilgileri</h3><p className="mt-1 text-sm font-medium text-white/65">E-posta adresin ve parolanla devam et.</p></div>
-          <AuthForm mode="sign-in" tone="glass" socialProviders={process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? ['google'] : []} />
+          <AuthForm mode="sign-in" redirectTo={redirectTo} tone="glass" socialProviders={process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? ['google'] : []} />
           <p className="mt-4 text-center text-sm font-semibold"><Link href="/forgot-password" className="auth-card-link">Parolamı unuttum</Link></p>
           <p className="mt-5 text-center text-sm font-medium text-white/75">Hesabın yok mu? <Link href="/sign-up" className="auth-card-link font-extrabold">Kayıt oluştur</Link></p>
         </div>
