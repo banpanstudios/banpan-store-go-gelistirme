@@ -3,7 +3,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies, headers } from 'next/headers'
 import { db } from '@/lib/db'
-import { adminSettings, appReviews, apps, authenticodeJobs, crexFonts, crexLedger, developerIdentities, developerKeyHistory, digitalSignatures, packageSecurityAnalyses, publisherProfiles, publishRequests, securityAuditLogs, signingCertificates, storeAccountModerationEvents, storeAds, storeNotifications, storeUpdates, user } from '@/lib/db/schema'
+import { adminSettings, appReviews, apps, authenticodeJobs, crexFonts, crexLedger, crexPlans, developerIdentities, developerKeyHistory, digitalSignatures, packageSecurityAnalyses, publisherProfiles, publishRequests, securityAuditLogs, signingCertificates, storeAccountModerationEvents, storeAds, storeNotifications, storeUpdates, user } from '@/lib/db/schema'
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -168,6 +168,59 @@ export async function rejectCrexFont(fontId: string, formData: FormData) {
   await db.update(crexFonts).set({ status: 'rejected' }).where(and(eq(crexFonts.id, fontId), eq(crexFonts.status, 'pending')))
   await db.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: font.ownerId, senderId: 'storego-admin', kind: 'notice', title: 'Yazı tipi başvurusu güncellendi', body: 'Yazı tipi başvurun bu incelemede onaylanmadı.' })
   revalidatePath('/admin')
+}
+
+export async function approveCrexPlan(planId: string, formData: FormData) {
+  await requireAdminPassword(formData)
+  const plan = await db.transaction(async (tx) => {
+    const [approved] = await tx.update(crexPlans).set({ status: 'approved', rejectionReason: null, updatedAt: new Date() }).where(and(eq(crexPlans.id, planId), eq(crexPlans.status, 'pending'))).returning({ id: crexPlans.id, ownerId: crexPlans.ownerId, name: crexPlans.name })
+    if (!approved) throw new Error('Bu plan artık inceleme beklemiyor.')
+    await tx.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: approved.ownerId, senderId: 'storego-admin', kind: 'notice', title: 'Crex planın onaylandı', body: `${approved.name} planın Crex mağazasında yayımlandı.` })
+    await tx.insert(securityAuditLogs).values({ id: crypto.randomUUID(), actor: 'storego-admin', action: 'crex_plan_approved', targetType: 'crex_plan', targetId: approved.id, severity: 'info', outcome: 'success', message: 'Crex planı onaylandı.', detail: { planName: approved.name } })
+    return approved
+  })
+  revalidatePath('/admin')
+  revalidatePath('/crex')
+}
+
+export async function rejectCrexPlan(planId: string, formData: FormData) {
+  await requireAdminPassword(formData)
+  const reason = String(formData.get('reason') ?? '').trim()
+  if (reason.length < 10 || reason.length > 1000) throw new Error('Ret gerekçesi 10–1000 karakter arasında olmalı.')
+  const plan = await db.transaction(async (tx) => {
+    const [rejected] = await tx.update(crexPlans).set({ status: 'rejected', rejectionReason: reason, updatedAt: new Date() }).where(and(eq(crexPlans.id, planId), eq(crexPlans.status, 'pending'))).returning({ id: crexPlans.id, ownerId: crexPlans.ownerId, name: crexPlans.name })
+    if (!rejected) throw new Error('Bu plan artık inceleme beklemiyor.')
+    await tx.insert(storeNotifications).values({ id: crypto.randomUUID(), userId: rejected.ownerId, senderId: 'storego-admin', kind: 'notice', title: 'Crex planı güncellendi', body: `${rejected.name} planı bu incelemede onaylanmadı: ${reason}` })
+    await tx.insert(securityAuditLogs).values({ id: crypto.randomUUID(), actor: 'storego-admin', action: 'crex_plan_rejected', targetType: 'crex_plan', targetId: rejected.id, severity: 'warning', outcome: 'success', message: 'Crex planı reddedildi.', detail: { planName: rejected.name, reason } })
+    return rejected
+  })
+  revalidatePath('/admin')
+  revalidatePath('/crex')
+}
+
+export async function adjustUserCrex(formData: FormData) {
+  await requireAdminPassword(formData)
+  const userId = String(formData.get('userId') ?? '').trim()
+  const direction = String(formData.get('direction') ?? '')
+  const amount = Number(formData.get('amount'))
+  const note = String(formData.get('note') ?? '').trim()
+  if (!userId || userId.length > 100 || !['give', 'take'].includes(direction) || !Number.isSafeInteger(amount) || amount < 1 || amount > 1_000_000 || note.length < 3 || note.length > 120) throw new Error('Crex bakiyesi düzenleme bilgileri geçersiz.')
+  const [target] = await db.select({ id: user.id, name: user.name }).from(user).where(eq(user.id, userId)).limit(1)
+  if (!target) throw new Error('Kullanıcı bulunamadı.')
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`)
+    const [wallet] = await tx.select({ balance: sql<number>`coalesce(sum(${crexLedger.amount}), 0)::int` }).from(crexLedger).where(eq(crexLedger.userId, userId))
+    const balance = Number(wallet?.balance ?? 0)
+    if (direction === 'take' && balance < amount) throw new Error(`Kullanıcının bakiyesi ${balance} Crex; bu miktar düşülemez.`)
+    const referenceId = crypto.randomUUID()
+    const ledgerAmount = direction === 'give' ? amount : -amount
+    await tx.insert(crexLedger).values({ id: crypto.randomUUID(), userId, amount: ledgerAmount, reason: 'admin_adjustment', referenceId })
+    await tx.insert(securityAuditLogs).values({ id: crypto.randomUUID(), actor: 'storego-admin', action: 'crex_admin_adjustment', targetType: 'user', targetId: userId, severity: 'warning', outcome: 'success', message: 'Yönetici Crex bakiyesini düzenledi.', detail: { direction, amount, note, balanceBefore: balance, balanceAfter: balance + ledgerAmount } })
+    await tx.insert(storeNotifications).values({ id: crypto.randomUUID(), userId, senderId: 'storego-admin', kind: 'notice', title: direction === 'give' ? 'Crex bakiyene puan eklendi' : 'Crex bakiyenden puan düşüldü', body: `${amount} Crex ${direction === 'give' ? 'eklendi' : 'düşüldü'}. Açıklama: ${note}` })
+  })
+  revalidatePath('/admin')
+  revalidatePath('/crex')
+  revalidatePath('/crex/hesap')
 }
 
 export async function rejectApp(appId: string, formData: FormData) {
@@ -407,11 +460,12 @@ export async function getAdminData() {
   ])
   const settings = settingsRows[0] ?? { requireVerifiedDevelopers: true, allowAppSubmissions: true, downloadReward: 2, purchaseReward: 4, accountPurpose: 'Hesaplar uygulama ve oyunları keşfetmek, Crex puanları kazanıp kullanmak ve güvenilir ürünler yayımlamak için açılır.', supportAddress: 'Türkiye', supportPhone: '', supportEmail: 'support@banpansoftware.com', storeAnnouncement: 'BANPAN Store Go’da keşfet, kazan ve paylaş.', storeAccent: '#58c8f4', loginMessage: 'Her zaman daha ileri', crexCardEnabled: true, crexAdsEnabled: true, adHourPrice: 4, animationsEnabled: true, gameRotationMinutes: 5, storeStyle: 'hazir', storeStyleUpdatedAt: new Date(), transitionDurationMs: 320, launchDurationMs: 4000, adminPortalUrl: DEFAULT_ADMIN_PORTAL_URL }
   const pendingApps = await db.select({ id: apps.id, name: apps.name, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, createdAt: apps.createdAt, category: apps.category, description: apps.description, version: apps.version, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256, packageFileType: apps.packageFileType, packageSecurityPassed: apps.packageSecurityPassed, packageSecurityReason: apps.packageSecurityReason, packageManifestPublisher: apps.packageManifestPublisher, banpanSignatureVerified: apps.banpanSignatureVerified, authenticodeStatus: apps.authenticodeStatus, screenshots: apps.screenshots, scheduledPublishAt: apps.scheduledPublishAt, metaVerifierPassed: apps.metaVerifierPassed, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).where(eq(apps.status, 'pending_review'))
-  const [publishedApps, managedApps, pendingFonts, ads] = await Promise.all([
+  const [publishedApps, managedApps, pendingFonts, ads, pendingCrexPlans] = await Promise.all([
     db.select({ id: apps.id, name: apps.name, userId: apps.userId, status: apps.status, createdAt: apps.createdAt }).from(apps).where(eq(apps.status, 'published')),
     db.select({ id: apps.id, name: apps.name, slug: apps.slug, userId: apps.userId, userName: user.name, userEmail: user.email, status: apps.status, reviewStage: apps.reviewStage, reviewReason: apps.reviewReason, createdAt: apps.createdAt, category: apps.category, version: apps.version, source: apps.source, storeHiddenUntil: apps.storeHiddenUntil, packageUrl: apps.packageUrl, packageName: apps.packageName, packageFileName: apps.packageFileName, packageFormat: apps.packageFormat, packageFormatVerified: apps.packageFormatVerified, packageSignatureVerified: apps.packageSignatureVerified, packageSha256: apps.packageSha256, packageFileType: apps.packageFileType, packageSecurityPassed: apps.packageSecurityPassed, packageSecurityReason: apps.packageSecurityReason, packageManifestPublisher: apps.packageManifestPublisher, developerId: apps.developerId, banpanSignature: apps.banpanSignature, banpanSignatureKeyId: apps.banpanSignatureKeyId, banpanSignatureVerified: apps.banpanSignatureVerified, authenticodeStatus: apps.authenticodeStatus, authenticodePublisher: apps.authenticodePublisher, authenticodeCertificateSubject: apps.authenticodeCertificateSubject, authenticodeCertificateThumbprint: apps.authenticodeCertificateThumbprint, authenticodeSignedUrl: apps.authenticodeSignedUrl, authenticodeSha256: apps.authenticodeSha256, authenticodeJobId: apps.authenticodeJobId, authenticodeSignedAt: apps.authenticodeSignedAt, answers: publishRequests.answers }).from(apps).leftJoin(user, eq(user.id, apps.userId)).leftJoin(publishRequests, eq(publishRequests.appId, apps.id)).orderBy(desc(apps.createdAt)),
     db.select({ id: crexFonts.id, ownerId: crexFonts.ownerId, name: crexFonts.name, description: crexFonts.description, fileUrl: crexFonts.fileUrl, previewUrl: crexFonts.previewUrl, productType: crexFonts.productType, price: crexFonts.price, ownerName: user.name, ownerEmail: user.email }).from(crexFonts).leftJoin(user, eq(user.id, crexFonts.ownerId)).where(eq(crexFonts.status, 'pending')),
     db.select({ id: storeAds.id, userId: storeAds.userId, userName: user.name, userEmail: user.email, title: storeAds.title, tagline: storeAds.tagline, imageUrl: storeAds.imageUrl, targetUrl: storeAds.targetUrl, hours: storeAds.hours, ratePerHour: storeAds.ratePerHour, totalCost: storeAds.totalCost, status: storeAds.status, rejectionReason: storeAds.rejectionReason, startsAt: storeAds.startsAt, endsAt: storeAds.endsAt, createdAt: storeAds.createdAt }).from(storeAds).leftJoin(user, eq(user.id, storeAds.userId)).orderBy(desc(storeAds.createdAt)).limit(100),
+    db.select({ id: crexPlans.id, ownerId: crexPlans.ownerId, ownerName: user.name, name: crexPlans.name, description: crexPlans.description, price: crexPlans.price, conversationLimit: crexPlans.conversationLimit, databaseMb: crexPlans.databaseMb, serverMb: crexPlans.serverMb, familySharingEnabled: crexPlans.familySharingEnabled, familyMemberLimit: crexPlans.familyMemberLimit, rejectionReason: crexPlans.rejectionReason }).from(crexPlans).innerJoin(user, eq(user.id, crexPlans.ownerId)).where(eq(crexPlans.status, 'pending')).orderBy(desc(crexPlans.createdAt)),
   ])
   const updates = await db.select().from(storeUpdates).orderBy(desc(storeUpdates.createdAt))
   const [developerIdentityRows, developerKeys, digitalSignatureRows, authenticodeJobRows, certificates, publishers, auditLogs, analyses] = await Promise.all([
@@ -425,7 +479,7 @@ export async function getAdminData() {
     db.select({ id: packageSecurityAnalyses.id, appId: packageSecurityAnalyses.appId, packageFileName: packageSecurityAnalyses.packageFileName, detectedFileType: packageSecurityAnalyses.detectedFileType, fileSize: packageSecurityAnalyses.fileSize, sha256: packageSecurityAnalyses.sha256, passed: packageSecurityAnalyses.passed, failureReason: packageSecurityAnalyses.failureReason, manifest: packageSecurityAnalyses.manifest, checks: packageSecurityAnalyses.checks, createdAt: packageSecurityAnalyses.createdAt }).from(packageSecurityAnalyses).orderBy(desc(packageSecurityAnalyses.createdAt)).limit(40),
   ])
   const recentReviews = await db.select({ id: appReviews.id, appId: appReviews.appId, appName: apps.name, appSlug: apps.slug, userName: user.name, rating: appReviews.rating, comment: appReviews.comment, developerReply: appReviews.developerReply, createdAt: appReviews.createdAt }).from(appReviews).leftJoin(apps, eq(apps.id, appReviews.appId)).leftJoin(user, eq(user.id, appReviews.userId)).orderBy(desc(appReviews.createdAt)).limit(60)
-  return { users, pendingApps, publishedApps, managedApps, pendingFonts, settings, updates, ads, reviews: recentReviews, developerIdentities: developerIdentityRows, developerKeys, digitalSignatures: digitalSignatureRows, authenticodeJobs: authenticodeJobRows, certificates, publishers, auditLogs, analyses }
+  return { users, pendingApps, publishedApps, managedApps, pendingFonts, pendingCrexPlans, settings, updates, ads, reviews: recentReviews, developerIdentities: developerIdentityRows, developerKeys, digitalSignatures: digitalSignatureRows, authenticodeJobs: authenticodeJobRows, certificates, publishers, auditLogs, analyses }
 }
 
 export async function adminReplyToReview(formData: FormData) {
