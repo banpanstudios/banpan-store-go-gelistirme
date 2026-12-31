@@ -122,7 +122,9 @@ export async function submitPublishRequest(formData: FormData) {
   if (!owned[0] || !['draft', 'rejected'].includes(owned[0].status)) throw new Error('Bu uygulama için yayın başvurusu gönderilemiyor.')
   const pricing = String(formData.get('pricing') || 'Ücretsiz')
   const crexPrice = Number(formData.get('crexPrice') || 0)
+  const containsAds = String(formData.get('containsAds') || '')
   if (!['Ücretsiz', 'Ücretli'].includes(pricing) || !Number.isSafeInteger(crexPrice) || (pricing === 'Ücretli' && (crexPrice < 1 || crexPrice > 100000))) throw new Error('Uygulama fiyatı geçersiz.')
+  if (!['Evet', 'Hayır'].includes(containsAds)) throw new Error('Reklam bilgisi seçilmelidir.')
   const submissionId = randomInt(10_000_000_000, 100_000_000_000).toString()
   if (!owned[0].packageUrl) throw new Error('İnceleme için yüklenmiş bir paket bulunamadı.')
   if (!owned[0].packageSignatureVerified) throw new Error('İnceleme başvurusu için paketi geliştirici özel anahtarınla imzala ve yeniden yükle.')
@@ -184,6 +186,7 @@ export async function submitPublishRequest(formData: FormData) {
     collectedData: String(formData.get('collectedData') || ''),
     pricing,
     crexPrice: pricing === 'Ücretli' ? crexPrice : 0,
+    containsAds,
     inAppPurchases: String(formData.get('inAppPurchases') || 'Hayır'),
     regions: String(formData.get('regions') || 'Tüm ülkeler'),
     previewUrl: validatePreviewUrl(String(formData.get('previewUrl') || '')),

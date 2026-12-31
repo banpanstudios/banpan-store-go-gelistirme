@@ -81,40 +81,43 @@ export function PlayAppCard({ app }: { app: PlayApp }) {
   )
 }
 
-export function PlayAppRow({ app, action, onDeveloperClick }: { app: PlayApp; action?: ReactNode; onDeveloperClick?: (name: string) => void }) {
+export function PlayAppRow({ app, action, onDeveloperClick, developerPanel }: { app: PlayApp; action?: ReactNode; onDeveloperClick?: (name: string) => void; developerPanel?: ReactNode }) {
   const rating = ratingLabel(app)
   return (
     <div className="play-row">
       <Link href={`/apps/${app.slug}`} className="shrink-0 rounded-[1rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--play-link)]" aria-label={`${app.name} ayrıntıları`}>
         <PlayAppIcon app={app} size="sm" />
       </Link>
-      <div className="play-row-main">
-        <Link href={`/apps/${app.slug}`} className="play-row-name">
-          {app.name}
-        </Link>
-        <p className="play-row-dev">
-          {onDeveloperClick ? (
-            <button type="button" className="text-left hover:underline" onClick={() => onDeveloperClick(app.developerName)}>
-              {app.developerName}
-            </button>
-          ) : (
-            app.developerName
-          )}
-          {app.developerVerified ? ' · Doğrulanmış yayıncı' : ''}
-        </p>
-        <p className="play-row-meta">
-          {rating ? (
-            <>
-              <span className="play-rating">
-                <Star aria-hidden="true" /> {rating}
-              </span>
-              <span className="play-dot-sep" aria-hidden="true">•</span>
-            </>
-          ) : null}
-          <span>{app.category}</span>
-          <span className="play-dot-sep" aria-hidden="true">•</span>
-          <span>{app.downloadCount > 0 ? `${formatCompact(app.downloadCount)} indirme` : 'Yeni'}</span>
-        </p>
+      <div className={`play-row-main${developerPanel ? ' has-developer-panel' : ''}`}>
+        <div className="play-row-summary">
+          <Link href={`/apps/${app.slug}`} className="play-row-name">
+            {app.name}
+          </Link>
+          <p className="play-row-dev">
+            {onDeveloperClick ? (
+              <button type="button" className="text-left hover:underline" onClick={() => onDeveloperClick(app.developerName)}>
+                {app.developerName}
+              </button>
+            ) : (
+              app.developerName
+            )}
+            {app.developerVerified ? ' · Doğrulanmış yayıncı' : ''}
+          </p>
+          <p className="play-row-meta">
+            {rating ? (
+              <>
+                <span className="play-rating">
+                  <Star aria-hidden="true" /> {rating}
+                </span>
+                <span className="play-dot-sep" aria-hidden="true">•</span>
+              </>
+            ) : null}
+            <span>{app.category}</span>
+            <span className="play-dot-sep" aria-hidden="true">•</span>
+            <span>{app.downloadCount > 0 ? `${formatCompact(app.downloadCount)} indirme` : 'Yeni'}</span>
+          </p>
+        </div>
+        {developerPanel ? <div className="play-row-developer">{developerPanel}</div> : null}
       </div>
       {action ? <div className="play-row-action">{action}</div> : null}
     </div>
