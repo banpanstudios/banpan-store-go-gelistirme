@@ -90,7 +90,7 @@ export function AccountSettingsPanel({ user, initialSettings, contactDetails, on
     setError('')
     try {
       const result = await authClient.passkey.addPasskey({ name: `${name} cihazı` })
-      if (result.error) throw new Error('Geçiş anahtarı eklenemedi. Tarayıcı izinlerini kontrol et.')
+      if (result.error) throw new Error('Bu cihaza geçiş anahtarı eklenemiyor! Hata olduğunu düşünüyorsanız bunu bildirin!')
       setSettings((current) => ({ ...current, passkeysEnabled: true }))
       await updateUserSettings({ passkeysEnabled: true })
       setNotice('Geçiş anahtarın eklendi.')
